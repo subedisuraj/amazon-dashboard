@@ -1,0 +1,21 @@
+# secrets
+env
+.env
+app/.env
+app/.admin-password.local
+
+# data and caches
+data/
+app/data/
+*.sqlite*
+*.log
+*.json
+!app/package.json
+
+# local tooling
+.DS_Store
+.playwright-mcp/
+.claude/
+
+# third-party skill bundles, not ours to redistribute
+sophie-society-amazon skills/

@@ -1,0 +1,29 @@
+services:
+  dashboard:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8500"
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - dashboard-data:/data
+    labels:
+      - "traefik.enable=true"
+      # /health stays open for the uptime monitor.
+      - "traefik.http.routers.amazondb-health.rule=Host(`dashboard.example.com`) && Path(`/health`)"
+      - "traefik.http.routers.amazondb-health.entrypoints=websecure"
+      - "traefik.http.routers.amazondb-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.amazondb-health.priority=100"
+      - "traefik.http.routers.amazondb-health.service=amazondb"
+      # Everything else behind basic auth (sales data).
+      - "traefik.http.routers.amazondb.rule=Host(`dashboard.example.com`)"
+      - "traefik.http.routers.amazondb.entrypoints=websecure"
+      - "traefik.http.routers.amazondb.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.amazondb.middlewares=amazondb-auth"
+      - "traefik.http.middlewares.amazondb-auth.basicauth.users=${DASH_BASIC_AUTH}"
+      - "traefik.http.middlewares.amazondb-auth.basicauth.realm=My Store Sales"
+      - "traefik.http.services.amazondb.loadbalancer.server.port=8500"
+volumes:
+  dashboard-data:

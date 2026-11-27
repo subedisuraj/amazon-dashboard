@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Store dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#FAFAF9;--surface:#FFFFFF;--surface-muted:#F4F4F2;--border:#E6E5E1;--border-strong:#CFCEC8;--fg:#18181B;--fg-2:#6B6B70;--fg-3:#9A9AA0;--accent:#2A78D6;--accent-soft:#E4EFFB;--good:#0CA30C;--good-bg:#E6F6E6;--warning:#B97800;--warning-bg:#FBF1DA;--danger:#D03B3B;--danger-bg:#FBE5E5;--font:Inter,system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--surface:#1C1C1B;--surface-muted:#232322;--border:#2E2E2C;--border-strong:#444442;--fg:#F0EFEC;--fg-2:#A6A59E;--fg-3:#75756F;--accent:#3987E5;--accent-soft:#1B2D45;--good:#3FBF3F;--good-bg:#17301A;--warning:#FAB219;--warning-bg:#3A2E10;--danger:#E66767;--danger-bg:#3A1A1A;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:32px}
+@media(min-width:720px){.wrap{padding-inline:32px}}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+h1{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:0}
+.eyebrow{font-size:12px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-2)}
+.meta{color:var(--fg-2);font-size:12px}
+.section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:-16px}
+.section-head h2{font-size:16px;font-weight:600;letter-spacing:-.02em;margin:0}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:12px;font-weight:500;padding:6px 12px;border:0;background:transparent;color:var(--fg-2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--surface-muted);color:var(--fg)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;min-width:0}
+.card h3{font-size:14px;font-weight:600;letter-spacing:-.01em;margin:0}
+.sub{color:var(--fg-2);font-size:12px}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.num{font-variant-numeric:tabular-nums}
+.grid2{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:900px){.grid2{grid-template-columns:1fr 1fr}}
+.summary{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:720px){.summary{grid-template-columns:1.4fr 1fr 1fr 1fr}}
+.hero .value{font-size:40px;line-height:1.05;font-weight:600;letter-spacing:-.02em;margin-top:8px}
+.tile .value{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin-top:8px}
+.kv{display:flex;gap:16px;flex-wrap:wrap;color:var(--fg-2);font-size:12px;margin-top:8px}
+.kv b{color:var(--fg);font-weight:500}
+.neg{color:var(--danger)}
+.big{font-size:20px;font-weight:600;letter-spacing:-.02em}
+/* charts */
+.chart-wrap{position:relative}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.gridline{stroke:var(--border);stroke-width:1}
+.zero{stroke:var(--border-strong);stroke-width:1}
+.tick{font:11px var(--font);fill:var(--fg-3);text-anchor:end;font-variant-numeric:tabular-nums}
+.tick.x{text-anchor:middle}
+.tick.x.start{text-anchor:start}.tick.x.end{text-anchor:end}
+.bar{fill:var(--accent)}
+.bar.negv{fill:var(--danger)}
+.bar.partial{opacity:.45}
+.slot:hover .bar{opacity:.75}
+.hit{fill:transparent}
+.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;padding:6px 10px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-8px;display:none;z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.tip b{font-weight:600}
+/* tables */
+.tscroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;font-size:12px;color:var(--fg-2);padding:0 8px 8px 0;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 8px 10px 0;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.total td{font-weight:600;border-top:1px solid var(--border-strong)}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums;padding-left:8px;white-space:nowrap}
+td .sub{display:block;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.trk{display:inline-block;width:56px;height:6px;background:var(--surface-muted);border-radius:3px;vertical-align:middle;margin-left:8px;overflow:hidden}
+.trk i{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.chipbtn{font:inherit;font-size:12px;font-weight:500;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--fg-2);cursor:pointer}
+.chipbtn .num{color:var(--fg-3);font-weight:400;margin-left:4px}
+.chipbtn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--fg)}
+.chipbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.chip{font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--surface-muted);color:var(--fg-2);white-space:nowrap}
+.chip.good{background:var(--good-bg);color:var(--good)}
+.chip.warning{background:var(--warning-bg);color:var(--warning)}
+.chip.danger{background:var(--danger-bg);color:var(--danger)}
+.banner{border:1px solid var(--border);border-left-width:4px;border-radius:8px;padding:12px 16px;background:var(--surface);display:grid;gap:4px}
+.banner.danger{border-left-color:var(--danger)}
+.banner.warning{border-left-color:var(--warning)}
+.banner.info{border-left-color:var(--border-strong)}
+.banner b{font-weight:600}
+.banners{display:grid;gap:8px}
+.empty{padding:48px 20px;text-align:center;color:var(--fg-2)}
+code{font-size:12px;background:var(--surface-muted);padding:1px 4px;border-radius:4px}
+footer{font-size:12px;color:var(--fg-3);display:grid;gap:4px;border-top:1px solid var(--border);padding-top:16px}
+@media(prefers-reduced-motion:no-preference){.bar,.seg button{transition:opacity .15s ease-out,background .15s ease-out}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="data/dashboard-data.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = window.DASHBOARD_DATA;
+  var app = document.getElementById('app');
+  if (!D) {
+    app.innerHTML = '<div class="card empty"><h3>No data yet</h3><p>Run <code>node fetch.mjs</code> in this folder, then reload.</p></div>';
+    return;
+  }
+
+  // ---------- formatting ----------
+  var money = function (n, dp) {
+    dp = dp == null ? 0 : dp;
+    var s = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    return (n < 0 ? '−$' : '$') + s;
+  };
+  var compact = function (n) {
+    var a = Math.abs(n), s;
+    if (a >= 1e6) s = (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M';
+    else if (a >= 1e3) s = (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k';
+    else s = String(Math.round(a));
+    return (n < 0 ? '−' : '') + s;
+  };
+  var int = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  var pct = function (n) { return isFinite(n) ? (n * 100).toFixed(1) + '%' : '—'; };
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var parse = function (d) { var p = d.split('-'); return new Date(Date.UTC(+p[0], p[1] - 1, +p[2])); };
+  var short = function (d) {
+    var t = parse(d), s = MONTHS[t.getUTCMonth()] + ' ' + t.getUTCDate();
+    return Math.abs(t - parse(D.today)) > 300 * 864e5 ? s + ', ' + t.getUTCFullYear() : s;
+  };
+  var long = function (d) { var t = parse(d); return DOW[t.getUTCDay()] + ', ' + MONTHS[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
+  var addDays = function (d, n) { var t = parse(d); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  var TODAY = D.today;
+  var days = D.days;
+  var products = D.products;
+  var parents = D.parents || products.map(function (p) { return { key: p.key, name: p.name, asin: p.asins[0] }; });
+  var childrenOf = function (parentKey) { return products.filter(function (p) { return (p.parent || p.key) === parentKey; }); };
+  // Children worth listing in tables: in stock, or sold/shipped anything in the loaded history.
+  var activeProducts = products.filter(function (p) {
+    return D.forecast[p.key].stock > 0 || days.some(function (d) { var c = d.p[p.key]; return c.u > 0 || c.shipped > 0; });
+  });
+
+  // ---------- P&L ----------
+  var sumObj = function (o) { var s = 0; for (var k in o) s += o[k]; return s; };
+  var EXPENSES = [
+    { key: 'cogs', label: 'Product cost (COGS)', get: function (d) { return sumP(d, 'cogs'); } },
+    { key: 'referral', label: 'Amazon referral fees', get: function (d) { return sumP(d, 'referral'); } },
+    { key: 'fba', label: 'FBA fulfillment fees', get: function (d) { return sumP(d, 'fba'); } },
+    { key: 'refund', label: 'Refunds (net of fee credits)', get: function (d) { return sumP(d, 'refund'); } },
+    { key: 'promo', label: 'Promotions & discounts', get: function (d) { return sumP(d, 'promo'); } },
+    { key: 'otherFee', label: 'Other per-item fees', get: function (d) { return sumP(d, 'otherFee'); } },
+    { key: 'ads', label: 'Ad charges (billed by Amazon)', get: function (d) { return d.a.ads; } },
+    { key: 'storage', label: 'FBA storage fees', get: function (d) { return d.a.storage; } },
+    { key: 'subscription', label: 'Seller subscription', get: function (d) { return d.a.subscription; } },
+    { key: 'deals', label: 'Coupons & deals fees', get: function (d) { return d.a.deals; } },
+    { key: 'svcOther', label: 'Other Amazon fees', get: function (d) { return d.a.svcOther; } },
+    { key: 'adjust', label: 'Reimbursements & adjustments', get: function (d) { return d.a.adjust; } },
+    { key: 'otherProducts', label: 'Other products (net)', get: function (d) { return d.a.otherProducts; } },
+    { key: 'manual', label: 'Your other expenses', get: function (d) { return d.x; } }
+  ];
+  function sumP(d, f) { var s = 0; for (var i = 0; i < products.length; i++) s += d.p[products[i].key][f] || 0; return s; }
+  function pnl(list) {
+    var r = { sales: 0, ordered: 0, units: 0, lines: {}, expenses: 0, net: 0 };
+    EXPENSES.forEach(function (e) { r.lines[e.key] = 0; });
+    list.forEach(function (d) {
+      r.sales += sumP(d, 'rev');
+      r.ordered += sumP(d, 's');
+      r.units += sumP(d, 'u');
+      EXPENSES.forEach(function (e) { r.lines[e.key] += e.get(d); });
+    });
+    r.expenses = sumObj(r.lines);
+    r.net = r.sales + r.expenses;
+    return r;
+  }
+
+  // ---------- periods ----------
+  var weekStart = function (d) { var t = parse(d); var dow = (t.getUTCDay() + 6) % 7; return addDays(d, -dow); };
+  var PERIODS = {
+    day:   { label: 'Daily',   key: function (d) { return d; }, name: function (k) { return short(k); }, full: long, count: 30 },
+    week:  { label: 'Weekly',  key: weekStart, name: function (k) { return 'Wk of ' + short(k); }, full: function (k) { return 'Week of ' + long(k); }, count: 13 },
+    month: { label: 'Monthly', key: function (d) { return d.slice(0, 7); }, name: function (k) { return MONTHS[+k.slice(5) - 1] + ' ' + k.slice(2, 4); }, full: function (k) { return MONTHS[+k.slice(5) - 1] + ' ' + k.slice(0, 4); }, count: 13 },
+    year:  { label: 'Yearly',  key: function (d) { return d.slice(0, 4); }, name: function (k) { return k; }, full: function (k) { return k; }, count: 5 }
+  };
+  function groupBy(period) {
+    var p = PERIODS[period], map = {}, order = [];
+    days.forEach(function (d) {
+      var k = p.key(d.d);
+      if (!map[k]) { map[k] = []; order.push(k); }
+      map[k].push(d);
+    });
+    var curKey = p.key(TODAY);
+    return order.slice(-p.count).map(function (k) {
+      return { key: k, name: p.name(k), full: p.full(k), partial: k === curKey, pl: pnl(map[k]) };
+    });
+  }
+  var since = function (from) { return days.filter(function (d) { return d.d >= from; }); };
+
+  // ---------- chart ----------
+  function barChart(points, opts) {
+    opts = opts || {};
+    var W = 760, H = opts.height || 200, PL = 44, PR = 8, PT = 8, PB = 24;
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var vals = points.map(function (p) { return p.value; });
+    var max = Math.max(0, Math.max.apply(null, vals)), min = Math.min(0, Math.min.apply(null, vals));
+    if (max === min) max = min + 1;
+    var y = function (v) { return PT + (max - v) / (max - min) * ih; };
+    var slot = iw / Math.max(points.length, 1);
+    var bw = Math.max(1, Math.min(24, slot - 2));
+    var fmtTick = opts.units ? function (v) { return compact(v); } : function (v) { return (v < 0 ? '−$' : '$') + compact(Math.abs(v)); };
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opts.label || 'Bar chart') + '">';
+    var ticks = [max, min < 0 ? min : max / 2, 0];
+    if (opts.units && min >= 0 && max % 2) ticks.splice(1, 1); // no fractional unit ticks
+    ticks.forEach(function (t) {
+      s += '<line class="' + (t === 0 ? 'zero' : 'gridline') + '" x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y(t) + '" y2="' + y(t) + '"/>';
+      s += '<text class="tick" x="' + (PL - 6) + '" y="' + (y(t) + 4) + '">' + fmtTick(t) + '</text>';
+    });
+    points.forEach(function (p, i) {
+      var x = PL + i * slot + (slot - bw) / 2, top = y(Math.max(0, p.value)), bot = y(Math.min(0, p.value));
+      var h = Math.max(p.value === 0 ? 0 : 1, bot - top), r = Math.min(4, bw / 2, h);
+      var cls = 'bar' + (p.value < 0 ? ' negv' : '') + (p.partial ? ' partial' : '');
+      var path = p.value >= 0
+        ? 'M' + x + ',' + (top + h) + 'V' + (top + r) + 'Q' + x + ',' + top + ' ' + (x + r) + ',' + top + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + top + ' ' + (x + bw) + ',' + (top + r) + 'V' + (top + h) + 'Z'
+        : 'M' + x + ',' + top + 'V' + (top + h - r) + 'Q' + x + ',' + (top + h) + ' ' + (x + r) + ',' + (top + h) + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + (top + h) + ' ' + (x + bw) + ',' + (top + h - r) + 'V' + top + 'Z';
+      s += '<g class="slot" data-i="' + i + '"><rect class="hit" x="' + (PL + i * slot) + '" y="' + PT + '" width="' + slot + '" height="' + ih + '"/><path class="' + cls + '" d="' + path + '"/></g>';
+    });
+    var labelIdx = points.length > 2 ? [0, Math.floor((points.length - 1) / 2), points.length - 1] : points.map(function (_, i) { return i; });
+    labelIdx.forEach(function (i, j) {
+      var cls = 'tick x' + (j === 0 && labelIdx.length > 1 ? ' start' : j === labelIdx.length - 1 && labelIdx.length > 1 ? ' end' : '');
+      var x = j === 0 && labelIdx.length > 1 ? PL : j === labelIdx.length - 1 && labelIdx.length > 1 ? W - PR : PL + i * slot + slot / 2;
+      s += '<text class="' + cls + '" x="' + x + '" y="' + (H - 6) + '">' + esc(points[i].label) + '</text>';
+    });
+    s += '</svg>';
+    var wrap = document.createElement('div');
+    wrap.className = 'chart-wrap';
+    wrap.innerHTML = s + '<div class="tip"></div>';
+    var svg = wrap.querySelector('svg'), tip = wrap.querySelector('.tip');
+    wrap.querySelectorAll('.slot').forEach(function (g) {
+      g.addEventListener('mouseenter', function () {
+        var i = +g.dataset.i, p = points[i], sx = svg.getBoundingClientRect().width / W;
+        tip.innerHTML = p.tip;
+        tip.style.left = Math.min(Math.max((PL + i * slot + slot / 2) * sx, 80), svg.getBoundingClientRect().width - 80) + 'px';
+        tip.style.top = (y(Math.max(0, p.value)) * sx) + 'px';
+        tip.style.display = 'block';
+      });
+      g.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+    });
+    return wrap;
+  }
+
+  function seg(options, current, onPick) {
+    var el = document.createElement('div');
+    el.className = 'seg';
+    el.setAttribute('role', 'group');
+    options.forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = o.label;
+      b.setAttribute('aria-pressed', String(o.value === current));
+      b.addEventListener('click', function () {
+        el.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', 'true');
+        onPick(o.value);
+      });
+      el.appendChild(b);
+    });
+    return el;
+  }
+  function section(title, controls) {
+    var s = document.createElement('section');
+    s.style.display = 'grid';
+    s.style.gap = '16px';
+    var head = document.createElement('div');
+    head.className = 'section-head';
+    head.innerHTML = '<h2>' + esc(title) + '</h2>';
+    var c = document.createElement('div');
+    c.className = 'controls';
+    (controls || []).forEach(function (x) { c.appendChild(x); });
+    head.appendChild(c);
+    s.appendChild(head);
+    var body = document.createElement('div');
+    body.style.display = 'grid';
+    body.style.gap = '16px';
+    s.appendChild(body);
+    app.appendChild(s);
+    return body;
+  }
+
+  // ---------- header ----------
+  var gen = new Date(D.generatedAt);
+  var header = document.createElement('header');
+  header.innerHTML = '<div><div class="eyebrow">My Store · US, CA, MX · USD</div><h1>Sales, profit & inventory</h1></div>' +
+    '<div class="meta">Updated ' + esc(gen.toLocaleString()) + ' · days in ' + esc(D.timeZone) + '</div>';
+  app.appendChild(header);
+
+  // ---------- banners ----------
+  var banners = document.createElement('div');
+  banners.className = 'banners';
+  products.forEach(function (p) {
+    var f = D.forecast[p.key];
+    if (f.status === 'order') banners.innerHTML += '<div class="banner danger"><b>Order ' + esc(p.name) + ' now</b><span class="sub">Order-by date was ' + long(f.orderDate) + '. Stock runs out around ' + long(f.stockoutDate) + '. Suggested order: ' + int(f.suggestedQty) + ' units.</span></div>';
+    else if (f.status === 'alert') banners.innerHTML += '<div class="banner warning"><b>Start the ' + esc(p.name) + ' reorder</b><span class="sub">Place the order by ' + long(f.orderDate) + ' (' + Math.round((parse(f.orderDate) - parse(TODAY)) / 864e5) + ' days). Suggested order: ' + int(f.suggestedQty) + ' units.</span></div>';
+  });
+  var noCost = activeProducts.filter(function (p) { return !(p.unitCost > 0); });
+  if (noCost.length) banners.innerHTML += '<div class="banner info"><b>Product cost not set</b><span class="sub">Profit excludes what you paid for ' + noCost.map(function (p) { return esc(p.name); }).join(', ') + '. Set <code>unitCost</code> in config.mjs and run <code>node fetch.mjs</code>.</span></div>';
+  if (banners.innerHTML) app.appendChild(banners);
+
+  // ---------- profit summary ----------
+  var mtd = pnl(since(TODAY.slice(0, 8) + '01'));
+  var tdy = pnl(since(TODAY));
+  var wtd = pnl(since(weekStart(TODAY)));
+  var ytd = pnl(since(TODAY.slice(0, 5) + '01-01'));
+  var summary = document.createElement('section');
+  summary.className = 'summary';
+  summary.setAttribute('aria-label', 'Profit summary');
+  var tile = function (label, r, hero) {
+    return '<div class="card ' + (hero ? 'hero' : 'tile') + '"><div class="eyebrow">' + label + '</div><div class="value num' + (r.net < 0 ? ' neg' : '') + '">' + money(r.net) + '</div>' +
+      '<div class="kv num"><span>Sales <b>' + money(r.sales) + '</b></span>' + (hero ? '<span>Expenses <b>' + money(r.expenses) + '</b></span><span>Margin <b>' + pct(r.net / r.sales) + '</b></span>' : '') + '</div></div>';
+  };
+  summary.innerHTML = tile('Net profit · this month', mtd, true) + tile('Today', tdy) + tile('This week', wtd) + tile('This year', ytd);
+  app.appendChild(summary);
+
+  // ---------- daily sales per product ----------
+  var salesState = { range: 30, metric: localStorage.getItem('salesMetric') === 'u' ? 'u' : 's' };
+  var salesBody = section('Daily sales by product', [
+    seg([{ label: 'Sales $', value: 's' }, { label: 'Units sold', value: 'u' }], salesState.metric, function (v) {
+      salesState.metric = v;
+      localStorage.setItem('salesMetric', v);
+      renderSales();
+    }),
+    seg([{ label: '7D', value: 7 }, { label: '30D', value: 30 }, { label: '90D', value: 90 }, { label: '12M', value: 365 }], 30, function (v) { salesState.range = v; renderSales(); })
+  ]);
+  // Selected child ASINs per parent, remembered between visits. Default: all children.
+  var childSel = (function () {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem('childSel') || '{}'); } catch (e) {}
+    var out = {};
+    parents.forEach(function (par) {
+      var kids = childrenOf(par.key).map(function (p) { return p.key; });
+      var keep = (saved[par.key] || []).filter(function (k) { return kids.indexOf(k) >= 0; });
+      out[par.key] = keep.length ? keep : kids;
+    });
+    return out;
+  })();
+  function renderSales() {
+    salesBody.innerHTML = '';
+    var list = days.slice(-salesState.range);
+    var full = list.filter(function (d) { return d.d < TODAY; });
+    parents.forEach(function (par) {
+      var kids = childrenOf(par.key);
+      var sel = kids.filter(function (p) { return childSel[par.key].indexOf(p.key) >= 0; });
+      var tot = 0, units = 0;
+      var pts = list.map(function (d) {
+        var s = 0, u = 0, parts = [];
+        sel.forEach(function (p) {
+          var c = d.p[p.key];
+          s += c.s; u += c.u;
+          if (sel.length > 1 && (c.u || c.s)) parts.push(esc(p.variant) + ': ' + (salesState.metric === 's' ? money(c.s) : int(c.u) + ' units'));
+        });
+        tot += s; units += u;
+        return {
+          label: short(d.d), value: salesState.metric === 's' ? s : u, partial: d.d === TODAY,
+          tip: (salesState.metric === 's' ? '<b>' + money(s, 2) + '</b> · ' + int(u) + ' units' : '<b>' + int(u) + ' units</b> · ' + money(s, 2)) +
+            (parts.length ? '<br>' + parts.join(' · ') : '') + '<br>' + long(d.d) + (d.d === TODAY ? ' (so far)' : '')
+        };
+      });
+      var perDay = full.length ? full.reduce(function (acc, d) { return acc + sel.reduce(function (a, p) { return a + d.p[p.key].u; }, 0); }, 0) / full.length : 0;
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = '<div class="card-head"><div><h3>' + esc(par.name) + '</h3><div class="sub">' + (kids.length > 1 ? 'Parent ' + esc(par.asin) + ' · ' + sel.length + ' of ' + kids.length + ' variations' : 'ASIN ' + esc(par.asin) + ' · no variations') + '</div></div>' +
+        '<div style="text-align:right">' + (salesState.metric === 's'
+          ? '<div class="big num">' + money(tot) + '</div><div class="sub num">' + int(units) + ' units · ' + perDay.toFixed(1) + '/day</div>'
+          : '<div class="big num">' + int(units) + ' units</div><div class="sub num">' + perDay.toFixed(1) + '/day · ' + money(tot) + '</div>') + '</div></div>';
+      if (kids.length > 1) {
+        var chips = document.createElement('div');
+        chips.className = 'chips';
+        chips.setAttribute('role', 'group');
+        chips.setAttribute('aria-label', par.name + ' variations');
+        var all = document.createElement('button');
+        all.type = 'button';
+        all.className = 'chipbtn';
+        all.textContent = 'All';
+        all.setAttribute('aria-pressed', String(sel.length === kids.length));
+        all.addEventListener('click', function () { setSel(par.key, kids.map(function (p) { return p.key; })); });
+        chips.appendChild(all);
+        kids.forEach(function (p) {
+          var rangeVal = list.reduce(function (a, d) { return a + (salesState.metric === 's' ? d.p[p.key].s : d.p[p.key].u); }, 0);
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chipbtn';
+          b.title = p.asins.join(', ');
+          b.innerHTML = esc(p.variant) + ' <span class="num">' + (salesState.metric === 's' ? money(rangeVal) : int(rangeVal)) + '</span>';
+          var on = childSel[par.key].indexOf(p.key) >= 0;
+          b.setAttribute('aria-pressed', String(on));
+          b.addEventListener('click', function () {
+            var cur = childSel[par.key].slice();
+            if (on) { if (cur.length === 1) return; cur.splice(cur.indexOf(p.key), 1); } // keep at least one selected
+            else cur.push(p.key);
+            setSel(par.key, cur);
+          });
+          chips.appendChild(b);
+        });
+        card.appendChild(chips);
+      }
+      card.appendChild(barChart(pts, { units: salesState.metric === 'u', label: par.name + ' daily ' + (salesState.metric === 's' ? 'sales' : 'units'), height: 180 }));
+      salesBody.appendChild(card);
+    });
+  }
+  function setSel(parentKey, keys) {
+    childSel[parentKey] = keys;
+    localStorage.setItem('childSel', JSON.stringify(childSel));
+    renderSales();
+  }
+  renderSales();
+
+  // ---------- profit over time ----------
+  var profitPeriod = 'day';
+  var profitBody = section('Profit', [
+    seg(Object.keys(PERIODS).map(function (k) { return { label: PERIODS[k].label, value: k }; }), 'day', function (v) { profitPeriod = v; renderProfit(); })
+  ]);
+  function renderProfit() {
+    profitBody.innerHTML = '';
+    var groups = groupBy(profitPeriod);
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="card-head"><div><h3>Net profit, ' + PERIODS[profitPeriod].label.toLowerCase() + '</h3><div class="sub">Sales shipped minus every expense below. Faded bar = period in progress.</div></div></div>';
+    card.appendChild(barChart(groups.map(function (g) {
+      return { label: g.name, value: g.pl.net, partial: g.partial,
+        tip: '<b>' + money(g.pl.net, 2) + '</b> profit · ' + pct(g.pl.net / g.pl.sales) + ' margin<br>' + money(g.pl.sales) + ' sales · ' + money(g.pl.expenses) + ' expenses<br>' + esc(g.full) + (g.partial ? ' (so far)' : '') };
+    }), { label: 'Net profit by period', height: 220 }));
+    var rows = groups.slice().reverse().map(function (g) {
+      return '<tr><td>' + esc(g.full) + (g.partial ? ' <span class="chip">In progress</span>' : '') + '</td><td class="n">' + money(g.pl.sales) + '</td><td class="n">' + money(g.pl.expenses) + '</td><td class="n' + (g.pl.net < 0 ? ' neg' : '') + '">' + money(g.pl.net) + '</td><td class="n">' + pct(g.pl.net / g.pl.sales) + '</td></tr>';
+    }).join('');
+    var t = document.createElement('div');
+    t.className = 'tscroll';
+    t.style.marginTop = '16px';
+    t.style.maxHeight = '320px';
+    t.style.overflowY = 'auto';
+    t.innerHTML = '<table><thead><tr><th>Period</th><th class="n">Sales</th><th class="n">Expenses</th><th class="n">Net profit</th><th class="n">Margin</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    card.appendChild(t);
+    profitBody.appendChild(card);
+  }
+  renderProfit();
+
+  // ---------- expenses & product P&L ----------
+  var lastMonthStart = (function () { var t = parse(TODAY.slice(0, 8) + '01'); t.setUTCMonth(t.getUTCMonth() - 1); return t.toISOString().slice(0, 10); })();
+  var RANGES = {
+    mtd: { label: 'This month', list: function () { return since(TODAY.slice(0, 8) + '01'); } },
+    last: { label: 'Last month', list: function () { return days.filter(function (d) { return d.d >= lastMonthStart && d.d < TODAY.slice(0, 8) + '01'; }); } },
+    d30: { label: '30D', list: function () { return since(addDays(TODAY, -29)); } },
+    ytd: { label: 'This year', list: function () { return since(TODAY.slice(0, 5) + '01-01'); } },
+    all: { label: '12M', list: function () { return days.slice(-365); } }
+  };
+  var expRange = 'mtd';
+  var expBody = section('Expenses', [
+    seg(Object.keys(RANGES).map(function (k) { return { label: RANGES[k].label, value: k }; }), 'mtd', function (v) { expRange = v; renderExpenses(); })
+  ]);
+  function renderExpenses() {
+    expBody.innerHTML = '';
+    var list = RANGES[expRange].list();
+    var r = pnl(list);
+    var grid = document.createElement('div');
+    grid.className = 'grid2';
+    var maxCost = Math.max.apply(null, EXPENSES.map(function (e) { return Math.abs(r.lines[e.key]); }).concat([1]));
+    var lines = EXPENSES.filter(function (e) { return Math.abs(r.lines[e.key]) >= 0.005 || e.key === 'cogs' || e.key === 'manual'; }).map(function (e) {
+      var v = r.lines[e.key];
+      var note = e.key === 'cogs' && !noCost.length ? '' : e.key === 'cogs' ? '<span class="sub">Not set for ' + noCost.length + ' product' + (noCost.length > 1 ? 's' : '') + '</span>' : e.key === 'ads' ? '<span class="sub">Billed when your Amazon threshold is reached, not daily spend</span>' : e.key === 'manual' && !(D.otherExpenses || []).length ? '<span class="sub">Add in config.mjs → otherExpenses</span>' : '';
+      return '<tr><td>' + esc(e.label) + note + '</td><td class="n' + (v > 0 ? '' : '') + '">' + money(v, 2) + '<span class="trk"><i style="width:' + (Math.abs(v) / maxCost * 100).toFixed(1) + '%"></i></span></td><td class="n">' + pct(Math.abs(v) / r.sales) + '</td></tr>';
+    }).join('');
+    var c1 = document.createElement('div');
+    c1.className = 'card';
+    c1.innerHTML = '<div class="card-head"><h3>All expenses</h3><span class="sub">' + (list.length ? short(list[0].d) + ' – ' + short(list[list.length - 1].d) : '') + '</span></div><div class="tscroll"><table><thead><tr><th>Category</th><th class="n">Amount</th><th class="n">% of sales</th></tr></thead><tbody>' +
+      '<tr><td>Sales (shipped)</td><td class="n">' + money(r.sales, 2) + '<span class="trk"></span></td><td class="n"></td></tr>' + lines +
+      '<tr class="total"><td>Net profit</td><td class="n' + (r.net < 0 ? ' neg' : '') + '">' + money(r.net, 2) + '<span class="trk"></span></td><td class="n">' + pct(r.net / r.sales) + '</td></tr></tbody></table></div>';
+    var prodRows = activeProducts.map(function (p) {
+      var v = { rev: 0, fees: 0, refunds: 0, cogs: 0, shipped: 0 };
+      list.forEach(function (d) { var c = d.p[p.key]; v.rev += c.rev; v.fees += c.referral + c.fba + c.otherFee; v.refunds += c.refund + c.promo; v.cogs += c.cogs; v.shipped += c.shipped; });
+      var contrib = v.rev + v.fees + v.refunds + v.cogs;
+      return '<tr><td>' + esc(p.name) + '<span class="sub">' + int(v.shipped) + ' shipped</span></td><td class="n">' + money(v.rev) + '</td><td class="n">' + money(v.fees) + '</td><td class="n">' + money(v.refunds) + '</td><td class="n">' + (p.unitCost > 0 ? money(v.cogs) : '<span class="chip">Not set</span>') + '</td><td class="n' + (contrib < 0 ? ' neg' : '') + '">' + money(contrib) + '<span class="sub">' + pct(contrib / v.rev) + '</span></td></tr>';
+    }).join('');
+    var c2 = document.createElement('div');
+    c2.className = 'card';
+    c2.innerHTML = '<div class="card-head"><h3>Profit by product</h3><span class="sub">Before ads, storage & account fees</span></div><div class="tscroll"><table><thead><tr><th>Product</th><th class="n">Sales</th><th class="n">Amazon fees</th><th class="n">Refunds & promos</th><th class="n">COGS</th><th class="n">Profit</th></tr></thead><tbody>' + prodRows + '</tbody></table></div>';
+    grid.appendChild(c1);
+    grid.appendChild(c2);
+    expBody.appendChild(grid);
+  }
+  renderExpenses();
+
+  // ---------- inventory & reorder ----------
+  var invBody = section('Inventory & reorder plan');
+  var STATUS = {
+    order: '<span class="chip danger">Order now</span>',
+    alert: '<span class="chip warning">Start order</span>',
+    ok: '<span class="chip good">OK</span>',
+    nosales: '<span class="chip">No recent sales</span>'
+  };
+  var invRows = activeProducts.map(function (p) {
+    var i = D.inventory[p.key], f = D.forecast[p.key];
+    var other = (p.extraStock || 0) + (p.onOrder || 0);
+    var daysTo = function (d) { var n = Math.round((parse(d) - parse(TODAY)) / 864e5); return n === 0 ? 'today' : n > 0 ? 'in ' + n + 'd' : Math.abs(n) + 'd ago'; };
+    return '<tr><td>' + esc(p.name) + '<span class="sub">Lead time ' + p.leadTimeDays + 'd + ' + p.safetyDays + 'd buffer</span></td>' +
+      '<td class="n">' + int(f.available) + (i.gradeResell ? '<span class="sub">' + int(i.gradeResell) + ' Grade & Resell</span>' : '') + '</td>' +
+      '<td class="n">' + int(i.inbound) + '</td>' +
+      '<td class="n">' + int(other) + '</td>' +
+      '<td class="n"><b>' + int(f.stock) + '</b></td>' +
+      '<td class="n">' + f.velocity.toFixed(1) + '/day<span class="sub">7d ' + f.v7.toFixed(1) + ' · 30d ' + f.v30.toFixed(1) + ' · 90d ' + f.v90.toFixed(1) + '</span></td>' +
+      '<td class="n">' + (f.coverDays != null ? int(f.coverDays) + ' days<span class="sub">out ~' + short(f.stockoutDate) + '</span>' : '—') + '</td>' +
+      '<td class="n">' + (f.orderDate ? short(f.orderDate) + '<span class="sub">' + daysTo(f.orderDate) + '</span>' : '—') + '</td>' +
+      '<td class="n">' + (f.alertDate ? short(f.alertDate) + '<span class="sub">' + daysTo(f.alertDate) + '</span>' : '—') + '</td>' +
+      '<td class="n">' + (f.suggestedQty ? int(f.suggestedQty) : '—') + '<span class="sub">' + p.reorderCoverDays + 'd of sales</span></td>' +
+      '<td>' + STATUS[f.status] + '</td></tr>';
+  }).join('');
+  var invCard = document.createElement('div');
+  invCard.className = 'card';
+  invCard.innerHTML = '<div class="tscroll"><table><thead><tr><th>Product</th><th class="n">Available</th><th class="n">Inbound</th><th class="n">Elsewhere</th><th class="n">Total</th><th class="n">Sales velocity</th><th class="n">Stock lasts</th><th class="n">Order by</th><th class="n">Reminder</th><th class="n">Suggested qty</th><th>Status</th></tr></thead><tbody>' + invRows + '</tbody></table></div>' +
+    '<p class="sub" style="margin:16px 0 0">Velocity blends the 7, 30 and 90-day averages, so a stock-out isn\'t mistaken for a demand drop. Order by = stock-out date − lead time − buffer. You get a Windows notification ' + D.alertLeadDays + ' days before the order-by date. "Elsewhere" = <code>extraStock</code> + <code>onOrder</code> from config.mjs.</p>';
+  invBody.appendChild(invCard);
+
+  // ---------- footer ----------
+  var unhandled = Object.keys(D.unhandledEventTypes || {});
+  var foot = document.createElement('footer');
+  foot.innerHTML = '<span>Daily sales charts use ordered sales (Sales API, includes pending orders). Profit uses shipped sales and fees as Amazon posts them (Finances API), so the two can differ for a day or two.</span>' +
+    '<span>Ad charges are Amazon\'s billed invoices, not per-product spend. Per-product ad spend needs Amazon Ads API access.</span>' +
+    (unhandled.length ? '<span>Grouped into "Other Amazon fees": ' + esc(unhandled.join(', ')) + '.</span>' : '') +
+    '<span>Refresh: <code>node fetch.mjs</code>, or let the daily scheduled task do it.</span>';
+  app.appendChild(foot);
+})();
+</script>
+</body>
+</html>
