@@ -104,7 +104,7 @@ footer{font-size:12px;color:var(--fg-3);display:flex;flex-wrap:wrap;gap:8px 24px
 `;
 
 export function render(s, lastError) {
-  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Store Daily Sales</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"><style>${CSS}</style></head><body><div class="wrap"><nav class="tabs" aria-label="Pages"><a href="/" aria-current="page">Sales</a><a href="/ads">Ad spend</a></nav>`;
+  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Store Daily Sales</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"><style>${CSS}</style></head><body><div class="wrap"><nav class="tabs" aria-label="Pages"><a href="/" aria-current="page">Sales</a><a href="/ads">Ad spend</a><a href="/reviews">Reviews</a></nav>`;
   const tail = `</div></body></html>`;
 
   if (!s) {

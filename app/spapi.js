@@ -39,3 +39,19 @@ export async function get(path, query = {}) {
 }
 
 export { sleep };
+
+// POST with the same retry rules. Returns { status, body }; non-2xx throws with the status in the message.
+export async function post(path, query = {}, body = undefined) {
+  const qs = new URLSearchParams(query).toString();
+  const url = `${HOST}${path}${qs ? "?" + qs : ""}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const headers = { "x-amz-access-token": await accessToken() };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const r = await fetch(url, { method: "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (r.status === 429 || r.status >= 500) { await sleep(2000 * (attempt + 1)); continue; }
+    const text = await r.text();
+    if (!r.ok) throw new Error(`${path} ${r.status}: ${text.slice(0, 300)}`);
+    return { status: r.status, body: text ? JSON.parse(text) : null };
+  }
+  throw new Error(`${path}: gave up after retries`);
+}

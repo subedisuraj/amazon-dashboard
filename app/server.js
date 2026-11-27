@@ -6,6 +6,8 @@ import { render } from "./render.js";
 import { startAdsSync, tick as adsTick } from "./adsync.js";
 import { renderAds, exportCsv, adsJson } from "./adsrender.js";
 import { syncStatus } from "./adsdb.js";
+import { startReviews, tick as reviewsTick, setEnabled as setReviewsEnabled, reviewStats } from "./reviews.js";
+import { renderReviews } from "./reviewsrender.js";
 
 const PORT = Number(process.env.PORT || 8500);
 const DATA_DIR = process.env.DATA_DIR || "./data";
@@ -38,6 +40,17 @@ async function refresh() {
 refresh();
 setInterval(refresh, REFRESH_MS);
 startAdsSync();
+startReviews();
+
+// Form posts must come from this site (basic auth alone does not stop a cross-site form).
+function sameOrigin(req) {
+  const o = req.headers.origin;
+  if (!o) return true;
+  try { return new URL(o).host === req.headers.host; } catch { return false; }
+}
+function readBody(req) {
+  return new Promise((resolve) => { let b = ""; req.on("data", (c) => { if (b.length < 4096) b += c; }); req.on("end", () => resolve(new URLSearchParams(b))); });
+}
 
 function adsHealth() {
   try { const s = syncStatus(); return { lastTick: s.lastTick, pending: s.pending, lastImport: s.lastImport, lastError: s.lastError }; }
@@ -85,6 +98,27 @@ const server = http.createServer(async (req, res) => {
     adsTick({ force: true });
     res.writeHead(202, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ started: true }));
+  }
+  if (url.pathname === "/reviews" && req.method === "GET") {
+    try {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(renderReviews());
+    } catch (e) {
+      console.error("reviews page failed:", e);
+      res.writeHead(500, { "Content-Type": "text/plain" });
+      return res.end("reviews page failed: " + e.message);
+    }
+  }
+  if (url.pathname === "/api/reviews") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify(reviewStats(process.env.DASHBOARD_TZ || "America/Los_Angeles")));
+  }
+  if ((url.pathname === "/reviews/toggle" || url.pathname === "/reviews/run") && req.method === "POST") {
+    if (!sameOrigin(req)) { res.writeHead(403, { "Content-Type": "text/plain" }); return res.end("cross-site request refused"); }
+    if (url.pathname === "/reviews/toggle") setReviewsEnabled((await readBody(req)).get("enabled") === "1");
+    else reviewsTick();
+    res.writeHead(303, { Location: "/reviews" });
+    return res.end();
   }
   if (url.pathname === "/") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });

@@ -93,7 +93,7 @@ th[aria-sort="descending"]::after{content:" ↓"}th[aria-sort="ascending"]::afte
 `;
 
 function head(title) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"><style>${CSS}${ADS_CSS}</style></head><body><div class="wrap"><nav class="tabs" aria-label="Pages"><a href="/">Sales</a><a href="/ads" aria-current="page">Ad spend</a></nav>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"><style>${CSS}${ADS_CSS}</style></head><body><div class="wrap"><nav class="tabs" aria-label="Pages"><a href="/">Sales</a><a href="/ads" aria-current="page">Ad spend</a><a href="/reviews">Reviews</a></nav>`;
 }
 
 function filterBar(f, profiles) {
