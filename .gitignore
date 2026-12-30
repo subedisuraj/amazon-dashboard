@@ -11,11 +11,15 @@ app/data/
 *.log
 *.json
 !app/package.json
+!app/package-lock.json
 
 # local tooling
 .DS_Store
 .playwright-mcp/
 .claude/
+nimbalyst-local/
 
 # third-party skill bundles, not ours to redistribute
 sophie-society-amazon skills/
+.agents/
+node_modules/

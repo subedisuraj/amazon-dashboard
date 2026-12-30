@@ -491,7 +491,7 @@ footer{font-size:12px;color:var(--fg-3);display:grid;gap:4px;border-top:1px soli
   };
   var invRows = activeProducts.map(function (p) {
     var i = D.inventory[p.key], f = D.forecast[p.key];
-    var other = (p.extraStock || 0) + (p.onOrder || 0);
+    var other = (i.awd || 0) + (p.extraStock || 0) + (p.onOrder || 0);
     var daysTo = function (d) { var n = Math.round((parse(d) - parse(TODAY)) / 864e5); return n === 0 ? 'today' : n > 0 ? 'in ' + n + 'd' : Math.abs(n) + 'd ago'; };
     return '<tr><td>' + esc(p.name) + '<span class="sub">Lead time ' + p.leadTimeDays + 'd + ' + p.safetyDays + 'd buffer</span></td>' +
       '<td class="n">' + int(f.available) + (i.gradeResell ? '<span class="sub">' + int(i.gradeResell) + ' Grade & Resell</span>' : '') + '</td>' +

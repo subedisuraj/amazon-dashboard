@@ -74,12 +74,13 @@ const toUsd = (rows, rates, keys = ["cost", "sales"]) => {
 };
 const countryOf = () => Object.fromEntries(db.prepare("SELECT profile_id, country FROM profiles").all().map((p) => [p.profile_id, p.country]));
 
-// Filters shared by every query: date range, optional country and ad type.
+// Filters shared by every query: date range, optional country, ad type and campaign list (used by the product filter).
 function where(f, alias = "") {
   const a = alias ? alias + "." : "";
   const parts = [`${a}date BETWEEN ? AND ?`];
   const args = [f.from, f.to];
   if (f.profile) { parts.push(`${a}profile_id = ?`); args.push(f.profile); }
+  if (f.campaignIds) { parts.push(`${a}campaign_id IN (SELECT value FROM json_each(?))`); args.push(JSON.stringify(f.campaignIds)); }
   return { sql: parts.join(" AND "), args };
 }
 

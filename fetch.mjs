@@ -68,7 +68,7 @@ const skuToProduct = new Map();
 
 async function fetchInventory() {
   const inv = Object.fromEntries(products.map((p) => [p.key, {
-    fulfillable: 0, inbound: 0, transfer: 0, processing: 0, pendingOrders: 0, unfulfillable: 0, researching: 0, gradeResell: 0, skus: [],
+    fulfillable: 0, inbound: 0, awd: 0, transfer: 0, processing: 0, pendingOrders: 0, unfulfillable: 0, researching: 0, gradeResell: 0, skus: [],
   }]));
   for (const [code, mp] of Object.entries(config.marketplaces)) {
     let nextToken;
@@ -99,6 +99,16 @@ async function fetchInventory() {
     } while (nextToken);
     log(`inventory ${code} done`);
   }
+  // Amazon bulk storage (AWD): stored units plus units on their way there. AWD to FBA transfers already count as FBA inbound.
+  let nextToken;
+  do {
+    const r = await sp('GET', '/awd/2024-05-09/inventory', { query: { details: 'SHOW', maxResults: 200, nextToken } });
+    for (const s of r.inventory || []) {
+      const key = skuToProduct.get(s.sku);
+      if (key) inv[key].awd += (s.totalOnhandQuantity || 0) + (s.totalInboundQuantity || 0);
+    }
+    nextToken = r.nextToken;
+  } while (nextToken);
   return inv;
 }
 
@@ -313,7 +323,7 @@ function forecast(inv, days, todayStr) {
     const velocity = (w.d7 * v7 + w.d30 * v30 + w.d90 * v90) / (w.d7 + w.d30 + w.d90);
     const i = inv[p.key];
     const available = i.fulfillable + i.transfer + i.processing;
-    const stock = available + i.inbound + (p.extraStock || 0) + (p.onOrder || 0);
+    const stock = available + i.inbound + i.awd + (p.extraStock || 0) + (p.onOrder || 0);
     const r = { v7, v30, v90, velocity, available, stock, unitCostSet: p.unitCost > 0 };
     if (velocity > 0) {
       r.coverDays = stock / velocity;

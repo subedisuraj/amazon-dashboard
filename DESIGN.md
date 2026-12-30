@@ -3,43 +3,47 @@
 Single-user internal tool. Calm, high-trust, dense enough to read at a glance. Nothing is loud except the data.
 
 ## Direction
-Default neutral direction: off-white page, white cards, 1px borders doing the structural work, one accent, tabular numerals everywhere a number appears.
+Dark only, phone first. Near-black page, slightly lighter cards, 1px borders doing the structural work, one accent, tabular numerals everywhere a number appears. Tokens and shared parts live in `app/ui.js`.
 
 ## Typography
 - Family: Inter, fallback `system-ui, -apple-system, sans-serif`
-- Scale: 12 / 14 / 16 / 20 / 24 / 32 (hero figure 40)
+- Scale: 12 / 13 / 14 / 16 / 20 / 28 (hero figure 48)
 - Weights: 400 / 500 / 600
 - Headings: `letter-spacing: -0.02em`
-- Uppercase eyebrow labels: 12px, 500, `letter-spacing: 0.04em`
+- Labels in sentence case, 13px, secondary color
 - All metrics and table numbers: `font-variant-numeric: tabular-nums`
 
 ## Color tokens (semantic, never raw hex in components)
-| Token | Light | Dark |
-|---|---|---|
-| `--bg` | `#FAFAF9` | `#141413` |
-| `--surface` | `#FFFFFF` | `#1C1C1B` |
-| `--surface-muted` | `#F4F4F2` | `#232322` |
-| `--border` | `#E6E5E1` | `#2E2E2C` |
-| `--border-strong` | `#CFCEC8` | `#444442` |
-| `--fg` | `#18181B` | `#F0EFEC` |
-| `--fg-secondary` | `#6B6B70` | `#A6A59E` |
-| `--fg-muted` | `#9A9AA0` | `#75756F` |
-| `--accent` | `#2A78D6` | `#3987E5` |
-| `--accent-soft` | `#E4EFFB` | `#1B2D45` |
-| `--good` | `#0CA30C` | `#0CA30C` |
-| `--warning` | `#B97800` | `#FAB219` |
-| `--danger` | `#D03B3B` | `#E66767` |
+| Token | Value |
+|---|---|
+| `--bg` | `#141413` |
+| `--surface` | `#1C1C1B` |
+| `--muted` | `#2A2A28` |
+| `--border` / `--border-strong` | `#2E2E2C` / `#4A4A47` |
+| `--fg` / `--fg-2` | `#F0EFEC` / `#A6A59E` |
+| `--accent` / `--accent-2` | `#3987E5` / `#8DB8EA` |
+| `--good` | `#3FBF3F` |
+| `--warning` | `#FAB219` |
+| `--danger` | `#F07F7F` |
+
+Stock stages: green on hand, blue checked in at Amazon, purple shipment created.
 
 Accent is used for: the primary series in charts, selected range, focus ring. Nothing else.
 Status colors always ship with a text label. Never meaning by color alone.
 
 ## Data viz
 - Series 1 (sales): `--accent`. Comparison period: `--fg-muted` at 35% opacity.
-- Bars ≤ 24px wide, 4px rounded top, square at baseline, 2px surface gap.
+- Bars ≤ 28px wide on a phone, 3px rounded top, square at baseline.
 - Lines 2px, markers ≥ 8px with 2px surface ring.
 - Gridlines 1px solid `--border`, no dashed lines, no second y-axis ever.
-- Compact axis ticks ($0 / $250 / $500). Label only the extreme and the endpoint.
-- Hover tooltip on every chart. A single series gets no legend box.
+- Up to 15 bars: a number on every bar. More: a light scale and a number on the highest bar.
+- Charts are read by dragging or with previous and next buttons. No hover-only information.
+- Press and hold any number for a plain-language explanation. A single series gets no legend box.
+
+## Phone layout
+- Bottom bar with five tabs: Today, Ads, Profit, Stock, Chat. It moves to the top from 900px.
+- Touch targets at least 44px. Inputs use 16px text so phones do not zoom in.
+- Cards run edge to edge below 900px.
 
 ## Spacing
 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48. Card padding 20. Gap between cards 16. Section gap 32.

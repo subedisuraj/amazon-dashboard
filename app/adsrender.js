@@ -1,17 +1,13 @@
-// Server-side HTML for the ad spend page. Reads the ads SQLite store; tokens follow DESIGN.md.
-import { CSS } from "./render.js";
+// Server-side HTML for the ad spend pages: the overview (/ads) and the campaign, product and search term lists (/ads/details).
+// Reads the ads SQLite store; layout and tokens come from ui.js.
 import * as q from "./adsdb.js";
+import { FAMILIES, OTHER, familyLabel, campaignFamilies, campaignIdsOf } from "./families.js";
+import { esc, money, int, pct, tip, fmtDate, ago, json, chev, seg, shell, topBar, backBar, shortName, chartHtml, CHART_JS, reloadJs } from "./ui.js";
 
 const TZ = process.env.DASHBOARD_TZ || "America/Los_Angeles";
 const TARGET_ACOS = Number(process.env.ADS_TARGET_ACOS || 30);
 const TYPES = { SP: "Sponsored Products", SB: "Sponsored Brands", SD: "Sponsored Display" };
-
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (x) => (x == null ? "—" : Math.abs(x) >= 1000 ? "$" + Math.round(x).toLocaleString("en-US") : "$" + Number(x).toFixed(2));
-const int = (x) => Math.round(x || 0).toLocaleString("en-US");
-const pct = (x, d = 1) => (x == null || !isFinite(x) ? "—" : x.toFixed(d) + "%");
 const ratio = (a, b) => (b ? a / b : null);
-const fmtDate = (ymd, opts) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
 const localDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 function addDays(ymd, n) { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
@@ -24,8 +20,10 @@ export function parseFilters(url) {
   let from = url.searchParams.get("from"), to = url.searchParams.get("to");
   if (n || !isYmd(from) || !isYmd(to)) { to = today; from = addDays(today, -((n || 30) - 1)); }
   if (from > to) [from, to] = [to, from];
-  const ap = url.searchParams.get("type");
+  const ap = url.searchParams.get("type"), pr = url.searchParams.get("product");
+  const product = pr === OTHER || FAMILIES.some((x) => x.id === pr) ? pr : "";
   return {
+    product, campaignIds: product ? campaignIdsOf(product) : undefined,
     from, to, days: n || null, today,
     profile: url.searchParams.get("profile") || "",
     adProduct: TYPES[ap] ? ap : "",
@@ -42,100 +40,84 @@ function totals(rows) {
   t.cvr = t.clicks ? (t.orders / t.clicks) * 100 : null;
   return t;
 }
-function delta(cur, prev, { lowerIsBetter = false, points = false } = {}) {
-  if (cur == null || prev == null || (!points && !prev)) return `<div class="delta flat"><b>—</b> vs prior period</div>`;
+
+function delta(cur, prev, { lowerIsBetter = false, points = false, neutral = false } = {}) {
+  if (cur == null || prev == null || (!points && !prev)) return "<span>No earlier period stored</span>";
   const v = points ? cur - prev : ((cur - prev) / prev) * 100;
-  const good = lowerIsBetter ? v < 0 : v > 0;
-  const dir = Math.abs(v) < 0.05 ? "flat" : good ? "up" : "down";
-  const txt = (v > 0 ? "+" : "") + v.toFixed(points ? 1 : 0) + (points ? " pts" : "%");
-  return `<div class="delta ${dir}"><b>${txt}</b> vs prior ${points ? "period" : "period"}</div>`;
+  const flat = Math.abs(v) < (points ? 0.05 : 0.5), good = lowerIsBetter ? v < 0 : v > 0;
+  return `<span class="${flat || neutral ? "" : good ? "good-t" : "danger-t"}">${v > 0 ? "+" : ""}${v.toFixed(points ? 1 : 0)}${points ? " pts" : "%"}</span> vs prior period`;
 }
-const acosCell = (a) => {
-  if (a == null) return `<td class="n muted" data-v="-1">—</td>`;
-  const cls = a > TARGET_ACOS * 1.5 ? "danger-t" : a > TARGET_ACOS ? "warning-t" : "";
-  return `<td class="n ${cls}" data-v="${a.toFixed(2)}">${pct(a)}</td>`;
-};
-const metricCells = (r) => {
-  const acos = r.sales ? (r.cost / r.sales) * 100 : r.cost ? Infinity : null;
-  return `<td class="n" data-v="${r.cost}">${money(r.cost)}</td><td class="n" data-v="${r.sales}">${money(r.sales)}</td>${acos === Infinity ? `<td class="n danger-t" data-v="99999">no sales</td>` : acosCell(acos)}<td class="n" data-v="${r.impressions}">${int(r.impressions)}</td><td class="n" data-v="${r.clicks}">${int(r.clicks)}</td><td class="n" data-v="${r.clicks ? r.cost / r.clicks : 0}">${r.clicks ? money(r.cost / r.clicks) : "—"}</td><td class="n" data-v="${r.orders}">${int(r.orders)}</td><td class="n" data-v="${r.clicks ? r.orders / r.clicks : 0}">${r.clicks ? pct((r.orders / r.clicks) * 100) : "—"}</td>`;
-};
-const metricHeads = `<th class="n" data-sort="num">Spend</th><th class="n" data-sort="num">Sales</th><th class="n" data-sort="num">ACoS</th><th class="n" data-sort="num">Impr.</th><th class="n" data-sort="num">Clicks</th><th class="n" data-sort="num">CPC</th><th class="n" data-sort="num">Orders</th><th class="n" data-sort="num">CVR</th>`;
-
-const ADS_CSS = `
-.filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.seg a{font-size:12px;font-weight:500;padding:6px 12px;color:var(--fg-2);text-decoration:none;display:inline-block}
-.seg a+a{border-left:1px solid var(--border)}
-.seg a[aria-current="true"]{background:var(--surface-muted);color:var(--fg)}
-.seg a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.filters input,.filters select,.tbar input{font:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--fg)}
-.filters input:focus-visible,.filters select:focus-visible,.tbar input:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.btn{font:inherit;font-size:12px;font-weight:500;padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}
-.btn:hover{background:var(--surface-muted)}
-.kpis{display:grid;gap:16px;grid-template-columns:1fr 1fr}
-@media(min-width:720px){.kpis{grid-template-columns:1.4fr 1fr 1fr 1fr}}
-.kpis .hero{grid-row:span 2}
-@media(max-width:719px){.kpis .hero{grid-column:1/-1;grid-row:auto}}
-.tile .sub b{color:var(--fg);font-weight:500}
-.danger-t{color:var(--danger)}.warning-t{color:var(--warning)}
-th[data-sort]{cursor:pointer;user-select:none}
-th[data-sort]:hover{color:var(--fg)}
-th[aria-sort="descending"]::after{content:" ↓"}th[aria-sort="ascending"]::after{content:" ↑"}
-.tbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.tbar input{min-width:200px}
-.card td.t{max-width:440px}
-.more{margin-top:12px;display:flex;gap:12px;align-items:center;font-size:12px;color:var(--fg-2)}
-.bar.sb{opacity:.6}.bar.sd{opacity:.3}
-.legend .sb i{opacity:.6}.legend .sd i{opacity:.3}
-.split{display:grid;gap:16px;grid-template-columns:1fr}
-@media(min-width:900px){.split{grid-template-columns:2fr 1fr}}
-.sync{font-size:12px;color:var(--fg-2);display:grid;gap:4px}
-.sync b{color:var(--fg);font-weight:500}
-`;
-
-function head(title) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"><style>${CSS}${ADS_CSS}</style></head><body><div class="wrap"><nav class="tabs" aria-label="Pages"><a href="/">Sales</a><a href="/ads" aria-current="page">Ad spend</a><a href="/reviews">Reviews</a></nav>`;
+function acosMove(cur, prev, n) {
+  if (cur == null || prev == null) return "<span>No earlier period</span>";
+  const v = cur - prev, flat = Math.abs(v) < 0.05;
+  return `<span class="${flat ? "" : v < 0 ? "good-t" : "danger-t"}">${v > 0 ? "+" : ""}${v.toFixed(1)}% vs previous ${n} days</span>`;
 }
+const acosOf = (r) => (r.sales ? (r.cost / r.sales) * 100 : null);
+const acosClass = (a) => (a == null ? "" : a > TARGET_ACOS * 1.5 ? "danger-t" : a > TARGET_ACOS ? "warning-t" : "good-t");
+const acosText = (r) => (r.sales ? pct(acosOf(r)) : r.cost ? "No sales" : "—");
+const acosRowClass = (r) => (r.sales ? acosClass(acosOf(r)) : r.cost ? "danger-t" : "");
 
-function filterBar(f, profiles) {
-  const qs = (o) => {
-    const p = new URLSearchParams();
-    const m = { profile: f.profile, type: f.adProduct, ...o };
-    for (const [k, v] of Object.entries(m)) if (v) p.set(k, v);
-    return "?" + p.toString();
-  };
-  const presets = [7, 14, 30, 60, 90].map((n) => `<a href="${qs({ days: n })}" aria-current="${f.days === n || (!f.days && days(f.from, f.to) === n && f.to === f.today)}">${n}d</a>`).join("");
-  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
-  return `<div class="filters">
-    <div class="seg" role="group" aria-label="Date range">${presets}</div>
-    <form class="filters" method="get" action="/ads">
-      <label class="sub" for="from">From</label><input type="date" id="from" name="from" value="${f.from}">
-      <label class="sub" for="to">to</label><input type="date" id="to" name="to" value="${f.to}">
-      <select name="profile" aria-label="Marketplace">${opt("", "All marketplaces", f.profile)}${profiles.map((p) => opt(p.profile_id, p.country, f.profile)).join("")}</select>
-      <select name="type" aria-label="Ad type">${opt("", "All ad types", f.adProduct)}${Object.entries(TYPES).map(([k, v]) => opt(k, v, f.adProduct)).join("")}</select>
-      <button class="btn" type="submit">Apply</button>
-    </form>
-  </div>`;
+const PRESETS = [7, 14, 30, 60, 90];
+const presetOf = (f) => f.days || (f.to === f.today && PRESETS.find((n) => n === days(f.from, f.to))) || null;
+// Query string for links that keep the current range and filters.
+function link(f, path, extra = {}) {
+  const p = new URLSearchParams();
+  const n = f.today && presetOf(f), range = n ? { days: n } : { from: f.from, to: f.to };
+  for (const [k, v] of Object.entries({ ...range, profile: f.profile, type: f.adProduct, product: f.product, ...extra })) if (v) p.set(k, v);
+  return path + "?" + p.toString();
 }
+// Product choice, kept in the address so it carries over from the Ads page to the lists.
+function productPicker(f, path, extra) {
+  const ids = [...FAMILIES.map((x) => x.id), ...([...campaignFamilies().values()].includes(OTHER) ? [OTHER] : [])];
+  return `<select class="fld" id="product" aria-label="Product">${["", ...ids].map((id) => `<option value="${esc(link({ ...f, product: id }, path, extra))}"${id === f.product ? " selected" : ""}>${familyLabel(id)}</option>`).join("")}</select>`;
+}
+const PICK_JS = "document.getElementById('product').onchange=function(){location.href=this.value};";
+const exportLink = (f, kind) => link({ ...f, days: null, today: null }, "/ads/export.csv", { kind });
+const rangeLabel = (f) => `${fmtDate(f.from)} to ${fmtDate(f.to)}`;
+const productName = (asin, snapshot) => { const p = snapshot?.products?.find((x) => x.asin === asin); return p ? shortName(p) : asin; };
 
-const ago = (iso) => {
-  if (!iso) return "never";
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  return m < 1 ? "just now" : m < 90 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
-};
+// Rows for "Needs attention" on the Today page: last 30 days, only where real money is involved.
+export function adAlerts(snapshot) {
+  const url = new URL("http://x/ads?days=30"), f = parseFilters(url), out = [];
+  for (const p of q.products(f)) {
+    const a = acosOf(p);
+    if (p.cost < 50 || (a != null && a <= TARGET_ACOS * 1.5)) continue;
+    out.push({ href: "/ads/details?days=30&tab=products", name: productName(p.asin, snapshot) + " ads", detail: a == null ? `${money(p.cost)} spent with no sales in 30 days` : `ACoS ${pct(a)}, your target is ${TARGET_ACOS}%`, label: "Over target", kind: "warning", why: `${money(p.cost)} of ads brought ${money(p.sales)} of ad sales in the last 30 days. It is listed here when ACoS is over ${TARGET_ACOS * 1.5}%.` });
+  }
+  const w = q.searchTerms(f, 1).wasted;
+  if (w.cost >= 50) out.push({ href: "/ads/details?days=30&tab=terms&noorders=1", name: "Search terms with no orders", detail: `${int(w.terms)} terms in the last 30 days`, label: `${money(Math.round(w.cost)).replace(/\.00$/, "")} spent`, kind: "warning", why: `Ad spend in the last 30 days on ${int(w.terms)} search terms that got clicks but no orders.` });
+  return out;
+}
 
 export function renderAds(url, salesSnapshot) {
   const f = parseFilters(url);
-  const profiles = q.profiles();
-  const range = q.dataRange();
-  const sync = q.syncStatus();
+  const profiles = q.profiles(), range = q.dataRange(), sync = q.syncStatus();
   const n = days(f.from, f.to);
-  const prev = { ...f, from: addDays(f.from, -n), to: addDays(f.from, -1) };
+  const lastSync = Object.values(sync.lastImport).sort().pop();
+  const stale = !lastSync || Date.now() - Date.parse(lastSync) > 4 * 3600e3;
+  const active = [f.profile, f.adProduct, !presetOf(f)].filter(Boolean).length;
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+  const shown = presetOf(f);
+  const presets = PRESETS.map((d) => `<a href="${esc(link({ ...f, days: d }, "/ads"))}"${shown === d ? ' aria-current="true"' : ""}>${d}d</a>`).join("");
 
-  const daily = q.dailyTotals(f);
-  const t = totals(daily), pt = totals(q.dailyTotals(prev));
-  const camps = q.campaigns(f);
-  const prods = q.products(f);
-  const st = q.searchTerms(f, 500);
+  const header = topBar("Ad spend", rangeLabel(f), `<button class="btn" type="button" id="open-filter">Filter${active ? ` (${active})` : ""}</button>`)
+    + `<div class="range">${productPicker(f, "/ads")}${seg("Date range", presets)}<div class="meta"><span class="dot ${sync.lastError ? "err" : stale ? "stale" : ""}" aria-hidden="true"></span>Last report ${ago(lastSync)}${sync.pending ? `, ${sync.pending} on the way` : ""}</div></div>`
+    + (sync.lastError ? `<div class="err">Last sync failed ${ago(sync.lastError.at)}: ${esc(sync.lastError.message)}</div>` : "");
+  const dialog = `<dialog id="filter" aria-label="Filter"><h2>Filter</h2><form class="form" method="get" action="/ads">${f.product ? `<input type="hidden" name="product" value="${f.product}">` : ""}
+<label>Marketplace<select class="fld" name="profile">${opt("", "All marketplaces", f.profile)}${profiles.map((p) => opt(p.profile_id, p.country, f.profile)).join("")}</select></label>
+<label>Ad type<select class="fld" name="type">${opt("", "All ad types", f.adProduct)}${Object.entries(TYPES).map(([k, v]) => opt(k, v, f.adProduct)).join("")}</select></label>
+<div class="two"><label>From<input class="fld" type="date" name="from" value="${f.from}"></label><label>To<input class="fld" type="date" name="to" value="${f.to}"></label></div>
+<button class="btn primary full" type="submit">Apply</button>${active ? '<a class="btn full" href="/ads">Clear filters</a>' : ""}<button class="btn full" type="button" data-close>Cancel</button></form></dialog>`;
+  const css = ".range{display:grid;gap:12px;padding:0 20px 20px}@media(min-width:900px){.range{display:flex;align-items:center;justify-content:space-between;padding:0 0 16px}.range .meta{margin-left:auto}.range .seg{width:380px}}.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:13px;color:var(--fg-2)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--accent)}.legend .b2{background:var(--accent-2)}.legend .b3{background:var(--fg-2)}";
+  const dlgJs = PICK_JS + "(function(){var d=document.getElementById('filter');document.getElementById('open-filter').onclick=function(){d.showModal()};d.addEventListener('click',function(e){if(e.target===d||e.target.hasAttribute('data-close'))d.close()})})();";
+
+  if (!range.n) return shell({ title: "My Store ad spend", current: "/ads", header, css, script: dlgJs + "setTimeout(function(){location.reload()},60000)",
+    body: `<div class="sec empty"><b>Waiting for Amazon's first ad reports</b>Amazon usually takes 10 to 60 minutes to build the first batch, sometimes a few hours. ${sync.pending} requested so far. This page reloads itself.</div>${syncPanel(sync)}${dialog}` });
+
+  const prev = { ...f, from: addDays(f.from, -n), to: addDays(f.from, -1) };
+  const hasPrev = prev.from >= range.min; // a half-stored period would fake a big jump
+  const daily = q.dailyTotals(f), t = totals(daily), pt = hasPrev ? totals(q.dailyTotals(prev)) : {};
+  const prods = q.products(f), camps = q.campaigns(f), wasted = q.searchTerms(f, 1).wasted;
 
   // TACoS: ad spend over total ordered sales. The sales snapshot covers Amazon.com only.
   let tacos = null;
@@ -143,191 +125,113 @@ export function renderAds(url, salesSnapshot) {
   if (salesSnapshot?.daily && usOnly) {
     const us = profiles.find((p) => p.country === "US");
     const usSpend = us ? totals(q.dailyTotals({ ...f, profile: us.profile_id })).cost : 0;
-    const s = salesSnapshot.daily.filter((d) => d.date >= f.from && d.date <= f.to);
-    const covered = s.length && s[0].date <= f.from;
+    const series = f.product ? salesSnapshot.series?.find((g) => g.id === f.product)?.daily || [] : salesSnapshot.daily;
+    const s = series.filter((d) => d.date >= f.from && d.date <= f.to);
     const total = s.reduce((a, d) => a + d.sales, 0);
-    if (covered && total) tacos = { v: (usSpend / total) * 100, total };
+    if (s.length && s[0].date <= f.from && total) tacos = { v: (usSpend / total) * 100, total };
   }
 
-  const exportQs = (kind) => `/ads/export.csv?kind=${kind}&from=${f.from}&to=${f.to}${f.profile ? "&profile=" + f.profile : ""}${f.adProduct ? "&type=" + f.adProduct : ""}`;
-  const lastSync = Object.values(sync.lastImport).sort().pop();
+  const cell = (label, v, sub, why) => `<div${tip(why)}><span class="sub">${label}</span><b>${v}</b><span class="sub">${sub}</span></div>`;
+  const line = (name, r, extra = "") => `<div class="row"${tip(`${name}: ${money(r.cost)} spent, ${money(r.sales)} of ad sales. ACoS is spend divided by sales.`)}><div class="l"><b>${esc(name)}</b><div class="sub">${money(r.cost)} spent${extra}, ${money(r.sales)} sales</div></div><div class="r"><div class="v ${acosRowClass(r)}">${acosText(r)}</div><div class="sub">ACoS</div></div></div>`;
+  const types = Object.keys(TYPES).map((k) => [k, totals(camps.filter((c) => c.ad_product === k))]).filter(([, x]) => x.cost || x.impressions);
+  const scale = TARGET_ACOS * 2, kind = t.acos == null ? "idle" : t.acos > TARGET_ACOS * 1.5 ? "danger" : t.acos > TARGET_ACOS ? "warning" : "good";
+  const data = daily.map((d) => ({ d: d.date, c: +d.cost.toFixed(2), s: +d.sales.toFixed(2), sp: +d.SP.toFixed(2), sb: +d.SB.toFixed(2), sd: +d.SD.toFixed(2), k: d.clicks, o: d.orders }));
 
-  const header = `<header>
-  <div><div class="eyebrow">Amazon Ads · ${profiles.map((p) => esc(p.country)).join(", ") || "North America"}</div><h1>My Store ad spend</h1></div>
-  <div class="meta"><span class="dot ${sync.lastError ? "err" : !lastSync || Date.now() - Date.parse(lastSync) > 4 * 3600e3 ? "stale" : ""}" aria-hidden="true"></span>Last report imported ${ago(lastSync)}${sync.pending ? ` · ${sync.pending} report${sync.pending > 1 ? "s" : ""} being built by Amazon` : ""}</div>
-</header>
-${filterBar(f, profiles)}
-${sync.lastError ? `<div class="err">Last sync failed ${ago(sync.lastError.at)}: ${esc(sync.lastError.message)}</div>` : ""}`;
-
-  if (!range.n) {
-    return `${head("My Store ad spend")}${header}
-<div class="card empty"><b>Waiting for Amazon's first ad reports</b>Amazon builds ad reports in the background, which usually takes 10–60 minutes (sometimes a few hours) for the first batch. ${sync.pending} report${sync.pending === 1 ? "" : "s"} requested so far. This page reloads itself.</div>
-${footer(sync)}<script>setTimeout(()=>location.reload(),60000)</script></div></body></html>`;
-  }
-
-  // ---- spend by ad type ----
-  const byType = {};
-  for (const c of camps) { const b = (byType[c.ad_product] ||= []); b.push(c); }
-  const typeRows = Object.keys(TYPES).filter((k) => byType[k]).map((k) => {
-    const tt = totals(byType[k]);
-    const share = t.cost ? (tt.cost / t.cost) * 100 : 0;
-    return `<tr><td>${TYPES[k]}</td><td class="n">${money(tt.cost)}</td><td class="n">${money(tt.sales)}</td>${acosCell(tt.acos)}<td class="n share"><span class="trk"><i style="width:${share.toFixed(0)}%"></i></span>${share.toFixed(0)}%</td></tr>`;
-  }).join("");
-
-  // ---- tables ----
-  const campRows = camps.map((c) => `<tr data-type="${c.ad_product}"><td class="t"><span class="title" title="${esc(c.campaign_name)}">${esc(c.campaign_name || c.campaign_id)}</span><span class="sub">${c.ad_product} · ${esc(c.country || "")} · ${esc((c.status || "").toLowerCase())}${c.budgetUsd != null ? ` · ${money(c.budgetUsd)}/day budget` : ""}</span></td>${metricCells(c)}</tr>`).join("");
-
-  const names = {};
-  for (const p of salesSnapshot?.products || []) names[p.asin] ||= p.name;
-  const prodRows = prods.map((p) => `<tr><td class="t"><span class="title" title="${esc(names[p.asin] || "")}">${esc(names[p.asin] || p.asin)}</span><span class="sub">${esc(p.asin)} · ${esc(p.country || "")} · ${p.campaigns} campaign${p.campaigns === 1 ? "" : "s"}</span></td>${metricCells(p)}</tr>`).join("");
-
-  const stRows = st.rows.map((r) => `<tr><td class="t"><span class="title" title="${esc(r.search_term)}">${esc(r.search_term)}</span><span class="sub">${esc(r.keyword || "auto / product target")}${r.match_type ? " · " + esc(r.match_type.toLowerCase()) : ""}${r.campaigns > 1 ? ` · ${r.campaigns} campaigns` : " · " + esc(r.campaign_name || "")}</span></td>${metricCells(r)}<td style="padding-left:16px">${r.orders ? "" : r.cost > 0 ? `<span class="chip danger">No orders</span>` : ""}</td></tr>`).join("");
-
-  const table = (id, rows, firstHead, extraHead = "", minW = 860) => `<div class="tscroll"><table id="${id}" style="min-width:${minW}px"><thead><tr><th data-sort="text">${firstHead}</th>${metricHeads}${extraHead}</tr></thead><tbody>${rows}</tbody></table></div>`;
-
-  const chartData = daily.map((d) => ({ d: d.date, c: +d.cost.toFixed(2), s: +d.sales.toFixed(2), sp: +d.SP.toFixed(2), sb: +d.SB.toFixed(2), sd: +d.SD.toFixed(2), k: d.clicks, o: d.orders }));
-  const hasTypes = new Set(camps.map((c) => c.ad_product));
-  const peak = daily.reduce((a, r) => (r.cost > (a?.cost || 0) ? r : a), null);
-
-  return `${head("My Store ad spend")}${header}
-
-<section class="kpis" aria-label="Summary">
-  <div class="card hero">
-    <div><div class="eyebrow">Ad spend</div><div class="sub">${fmtDate(f.from, { month: "short", day: "numeric" })} – ${fmtDate(f.to, { month: "short", day: "numeric", year: "numeric" })} · ${n} days${f.to === f.today ? ", today partial" : ""}</div></div>
-    <div class="value num">${money(t.cost)}</div>
-    <div class="row num"><span><b>${money(t.cost / n)}</b>/day</span><span><b>${money(t.sales)}</b> ad sales</span><span>ACoS <b>${pct(t.acos)}</b></span></div>
-    ${delta(t.cost, pt.cost, { lowerIsBetter: true })}
-  </div>
-  <div class="card tile"><div class="eyebrow">Ad sales</div><div class="value num">${money(t.sales)}</div><div class="sub num"><b>${int(t.orders)}</b> orders · <b>${int(t.units)}</b> units</div>${delta(t.sales, pt.sales)}</div>
-  <div class="card tile"><div class="eyebrow">ACoS</div><div class="value num">${pct(t.acos)}</div><div class="sub num">ROAS <b>${t.roas ? t.roas.toFixed(2) + "×" : "—"}</b> · target ${TARGET_ACOS}%</div>${delta(t.acos, pt.acos, { lowerIsBetter: true, points: true })}</div>
-  <div class="card tile"><div class="eyebrow">TACoS${f.profile ? "" : " · US"}</div><div class="value num">${tacos ? pct(tacos.v) : "—"}</div><div class="sub num">${tacos ? `US spend ÷ <b>${money(tacos.total)}</b> total sales` : "Needs sales data for the whole range (last 90 days)"}</div></div>
-  <div class="card tile"><div class="eyebrow">Clicks</div><div class="value num">${int(t.clicks)}</div><div class="sub num">CPC <b>${money(t.cpc)}</b></div>${delta(t.cpc, pt.cpc, { lowerIsBetter: true }).replace("vs prior period", "CPC vs prior")}</div>
-  <div class="card tile"><div class="eyebrow">Impressions</div><div class="value num">${int(t.impressions)}</div><div class="sub num">CTR <b>${pct(t.ctr, 2)}</b></div>${delta(t.impressions, pt.impressions)}</div>
-  <div class="card tile"><div class="eyebrow">Conversion</div><div class="value num">${pct(t.cvr)}</div><div class="sub num">orders per click</div>${delta(t.cvr, pt.cvr, { points: true })}</div>
-</section>
-
-<section class="split">
-  <div class="card" aria-label="Daily ad spend">
-    <div class="card-head"><div><h2>Daily ad spend</h2><div class="sub">Hover a day for sales, ACoS and the split by ad type.</div></div>${peak ? `<div class="sub num">Peak ${money(peak.cost)} on ${fmtDate(peak.date, { month: "short", day: "numeric" })}</div>` : ""}</div>
-    <div class="chart-wrap"><svg class="chart" id="chart" role="img" aria-label="Stacked bar chart of daily ad spend"></svg><div class="tip" id="tip"></div></div>
-    <div class="legend">${hasTypes.has("SP") ? "<span><i></i>Sponsored Products</span>" : ""}${hasTypes.has("SB") ? '<span class="sb"><i></i>Sponsored Brands</span>' : ""}${hasTypes.has("SD") ? '<span class="sd"><i></i>Sponsored Display</span>' : ""}</div>
-  </div>
-  <div class="card">
-    <div class="card-head"><div><h2>By ad type</h2><div class="sub">Share of spend</div></div><a class="btn" href="${exportQs("daily")}">Daily CSV</a></div>
-    <div class="tscroll"><table><thead><tr><th>Type</th><th class="n">Spend</th><th class="n">Sales</th><th class="n">ACoS</th><th class="n">Share</th></tr></thead><tbody>${typeRows || `<tr><td colspan="5" class="empty">No spend in this range.</td></tr>`}</tbody></table></div>
-  </div>
-</section>
-
-<section class="card" aria-label="Campaigns">
-  <div class="card-head"><div><h2>Campaigns</h2><div class="sub">${camps.length} with impressions or spend in this range. Click a column to sort.</div></div>
-    <div class="tbar"><input type="search" placeholder="Filter campaigns" data-filter="camps" aria-label="Filter campaigns"><a class="btn" href="${exportQs("campaigns")}">CSV</a></div></div>
-  ${table("camps", campRows || `<tr><td colspan="9" class="empty">No campaign activity in this range.</td></tr>`, "Campaign")}
-  <div class="more" data-more="camps"></div>
-</section>
-
-<section class="card" aria-label="Advertised products">
-  <div class="card-head"><div><h2>Advertised products</h2><div class="sub">Sponsored Products spend by ASIN, 7-day attribution</div></div><a class="btn" href="${exportQs("products")}">CSV</a></div>
-  ${table("prods", prodRows || `<tr><td colspan="9" class="empty">No Sponsored Products activity in this range.</td></tr>`, "Product")}
-</section>
-
-<section class="card" aria-label="Search terms">
-  <div class="card-head"><div><h2>Search terms</h2><div class="sub">${int(st.total)} customer search terms${st.total > st.rows.length ? `, top ${st.rows.length} by spend shown (CSV has all)` : ""}. <b class="danger-t">${int(st.wasted.terms)} terms spent ${money(st.wasted.cost)} with no orders</b>${t.cost ? ` (${pct((st.wasted.cost / t.cost) * 100, 0)} of spend)` : ""}.</div></div>
-    <div class="tbar"><input type="search" placeholder="Filter search terms" data-filter="terms" aria-label="Filter search terms"><label class="sub"><input type="checkbox" data-noorders="terms"> No orders only</label><a class="btn" href="${exportQs("searchterms")}">CSV</a></div></div>
-  ${table("terms", stRows || `<tr><td colspan="10" class="empty">No search term data in this range.</td></tr>`, "Search term", `<th style="padding-left:16px"></th>`, 940)}
-  <div class="more" data-more="terms"></div>
-</section>
-
-${footer(sync, range)}
-<script>
-(function(){
-  var DAILY=${JSON.stringify(chartData)};
-  var svg=document.getElementById('chart'), tip=document.getElementById('tip'), W=760, H=220, PL=48, PR=8, PT=16, PB=28;
-  function money(n){return n>=1000?'$'+Math.round(n).toLocaleString('en-US'):'$'+n.toFixed(2)}
-  function lbl(ymd,o){return new Date(ymd+'T12:00:00Z').toLocaleDateString('en-US',Object.assign({timeZone:'UTC'},o))}
-  function draw(){
-    var rows=DAILY, n=rows.length; if(!n)return;
-    var mx=Math.max.apply(null,rows.map(function(r){return r.c}))||1;
-    var steps=[10,25,50,100,250,500,1000,2500,5000], step=steps.find(function(s){return mx/s<=5})||10000, ymax=(Math.floor(mx/step)+1)*step;
-    var slot=(W-PL-PR)/n, bw=Math.min(24,slot-2); if(bw<2)bw=Math.max(1,slot*0.7);
-    var y=function(v){return PT+(H-PT-PB)*(1-v/ymax)};
-    var out='';
-    for(var v=0;v<=ymax;v+=step){out+='<line class="grid" x1="'+PL+'" x2="'+(W-PR)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text class="tick" x="'+(PL-8)+'" y="'+(y(v)+4).toFixed(1)+'">$'+v.toLocaleString('en-US')+'</text>'}
-    rows.forEach(function(r,i){
-      var x=PL+i*slot+(slot-bw)/2, base=H-PB, g='<g class="slot" data-i="'+i+'"><rect class="hit" x="'+(PL+i*slot).toFixed(1)+'" y="'+PT+'" width="'+slot.toFixed(1)+'" height="'+(H-PT-PB)+'"/>';
-      var parts=[['',r.sp],['sb',r.sb],['sd',r.sd]].filter(function(p){return p[1]>0}), acc=0;
-      parts.forEach(function(p,j){
-        var y0=y(acc), y1=y(acc+p[1]); acc+=p[1];
-        var top=j===parts.length-1, rad=top?Math.min(4,y0-y1,bw/2):0, h=y0-y1;
-        var d=rad?'M'+x.toFixed(1)+','+y0.toFixed(1)+' V'+(y1+rad).toFixed(1)+' Q'+x.toFixed(1)+','+y1.toFixed(1)+' '+(x+rad).toFixed(1)+','+y1.toFixed(1)+' H'+(x+bw-rad).toFixed(1)+' Q'+(x+bw).toFixed(1)+','+y1.toFixed(1)+' '+(x+bw).toFixed(1)+','+(y1+rad).toFixed(1)+' V'+y0.toFixed(1)+' Z'
-          :'M'+x.toFixed(1)+','+y0.toFixed(1)+' V'+y1.toFixed(1)+' H'+(x+bw).toFixed(1)+' V'+y0.toFixed(1)+' Z';
-        g+='<path class="bar '+p[0]+'" d="'+d+'"/>';
-      });
-      out+=g+'</g>';
-    });
-    var every=n<=14?1:n<=35?7:14;
-    rows.forEach(function(r,i){ if(n<=14||(n-1-i)%every===0) out+='<text class="tick x" x="'+(PL+i*slot+slot/2).toFixed(1)+'" y="'+(H-8)+'">'+lbl(r.d,n<=14?{weekday:'short'}:{month:'short',day:'numeric'})+'</text>'});
-    svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.innerHTML=out;
-    svg.querySelectorAll('.slot').forEach(function(g){
-      g.addEventListener('mouseenter',function(){var i=+g.dataset.i,d=rows[i],r=svg.getBoundingClientRect(),sx=r.width/W;
-        var split=[['SP',d.sp],['SB',d.sb],['SD',d.sd]].filter(function(p){return p[1]>0}).map(function(p){return p[0]+' '+money(p[1])}).join(' · ');
-        tip.innerHTML='<b>'+money(d.c)+'</b> spend · '+money(d.s)+' sales · ACoS '+(d.s?(d.c/d.s*100).toFixed(1)+'%':'—')+'<br>'+lbl(d.d,{weekday:'short',month:'short',day:'numeric'})+' · '+d.k+' clicks · '+d.o+' orders'+(split?'<br>'+split:'');
-        tip.style.left=((PL+i*slot+slot/2)*sx)+'px'; tip.style.top=(y(d.c)*sx)+'px'; tip.style.display='block'});
-      g.addEventListener('mouseleave',function(){tip.style.display='none'});
-    });
-  }
-  draw();
-
-  // Sortable, filterable tables. Long tables show 50 rows until expanded.
-  var LIMIT=50, expanded={};
-  function apply(id){
-    var tb=document.querySelector('#'+id+' tbody'); if(!tb)return;
-    var f=(document.querySelector('[data-filter="'+id+'"]')||{}).value||'', no=(document.querySelector('[data-noorders="'+id+'"]')||{}).checked;
-    f=f.toLowerCase(); var shown=0, match=0;
-    Array.prototype.forEach.call(tb.rows,function(tr){
-      if(tr.cells.length<2)return;
-      var ok=(!f||tr.cells[0].textContent.toLowerCase().indexOf(f)>=0)&&(!no||tr.querySelector('.chip.danger'));
-      if(ok)match++;
-      var vis=ok&&(expanded[id]||shown<LIMIT); if(vis)shown++;
-      tr.hidden=!vis;
-    });
-    var m=document.querySelector('[data-more="'+id+'"]');
-    if(m){m.innerHTML=match>LIMIT?'Showing '+shown+' of '+match+' <button class="btn" type="button">'+(expanded[id]?'Show fewer':'Show all')+'</button>':'';
-      var b=m.querySelector('button'); if(b)b.onclick=function(){expanded[id]=!expanded[id];apply(id)}}
-  }
-  document.querySelectorAll('table[id]').forEach(function(t){
-    t.querySelectorAll('th[data-sort]').forEach(function(th,ci){
-      th.tabIndex=0;
-      function sort(){var desc=th.getAttribute('aria-sort')!=='descending';
-        t.querySelectorAll('th').forEach(function(x){x.removeAttribute('aria-sort')}); th.setAttribute('aria-sort',desc?'descending':'ascending');
-        var rows=Array.prototype.slice.call(t.tBodies[0].rows).filter(function(r){return r.cells.length>1});
-        rows.sort(function(a,b){var x=a.cells[ci],y=b.cells[ci];
-          if(th.dataset.sort==='num'){var d=(+x.dataset.v||0)-(+y.dataset.v||0);return desc?-d:d}
-          var c=x.textContent.localeCompare(y.textContent);return desc?-c:c});
-        rows.forEach(function(r){t.tBodies[0].appendChild(r)}); apply(t.id)}
-      th.addEventListener('click',sort); th.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();sort()}});
-    });
-    apply(t.id);
+  return shell({
+    title: "My Store ad spend", current: "/ads", header, css, grid: true,
+    body: `<section class="sec wide"><div class="pair" style="align-items:flex-end"><div${tip(`Ad spend ${money(t.cost)} divided by ad sales ${money(t.sales)}. Lower is better. Your target is ${TARGET_ACOS}%.`)}><div class="sub">ACoS</div><div class="big">${pct(t.acos)}</div></div><div class="sub" style="text-align:right;padding-bottom:4px"${tip("How far ACoS moved from the period before, in percentage points. Green means it went down, red means it went up.")}>Target ${TARGET_ACOS}%<br>${acosMove(t.acos, pt.acos, n)}</div></div>
+<div class="track" style="margin:12px 0 20px" aria-hidden="true"><i class="${kind}" style="width:${Math.min(100, ((t.acos || 0) / scale) * 100).toFixed(0)}%"></i><s style="left:50%"></s></div>
+<div class="cells six">${cell("Spend, " + money(t.cost / n) + " a day", money(t.cost), delta(t.cost, pt.cost, { neutral: true }), "What you paid for ads in this period, across every ad type you have selected.")}${cell("Ad sales, " + int(t.orders) + " orders", money(t.sales), delta(t.sales, pt.sales), "Sales Amazon credits to a click on one of your ads.")}${cell("TACoS, US", tacos ? pct(tacos.v) : "—", tacos ? "of " + money(tacos.total) + " total sales" : "Needs sales for the whole range", "Ad spend divided by all your sales, with or without ads. It shows how much of total sales goes to ads.")}${cell("Conversion", pct(t.cvr), delta(t.cvr, pt.cvr, { points: true }), `Orders divided by clicks: ${int(t.orders)} orders from ${int(t.clicks)} clicks.`)}${cell("Clicks", int(t.clicks), money(t.cpc) + " per click", "Times someone clicked an ad. The line below is spend divided by clicks.")}${cell("Impressions", int(t.impressions), pct(t.ctr, 2) + " clicked", "Times an ad was shown. The line below is the share of those that were clicked.")}</div></section>
+<section class="sec wide"><div class="sec-h"><h2>Spend by day</h2><a class="sub" href="${esc(exportLink(f, "daily"))}" style="padding:12px 0;margin:-12px 0">Download CSV</a></div>${daily.length ? chartHtml("Bar chart of ad spend by day") : '<div class="empty">No spend in this range.</div>'}
+<div class="legend">${types.map(([k, x]) => `<span${tip({ SP: "Spend on Sponsored Products: ads for a single product in search results and on product pages.", SB: "Spend on Sponsored Brands: banner and video ads that show your brand.", SD: "Spend on Sponsored Display: ads shown on and off Amazon." }[k])}><i class="${{ SP: "", SB: "b2", SD: "b3" }[k]}"></i>${TYPES[k].replace("Sponsored ", "")} ${money(x.cost)}</span>`).join("")}</div></section>
+<section class="sec wide"><div class="sec-h"><h2>By product</h2><span class="sub">Sponsored Products</span></div>${prods.slice(0, 8).map((p) => line(productName(p.asin, salesSnapshot), p)).join("") || '<div class="row sub">No activity in this range.</div>'}</section>
+<section class="sec wide"><a class="row" href="${esc(link(f, "/ads/details", { tab: "terms" }))}"${tip("Ad spend in this period on search terms that got clicks but no orders.")}><div class="l"><b>Campaigns and search terms</b><div class="sub">${wasted.cost ? `<span class="danger-t">${money(wasted.cost)} went to ${int(wasted.terms)} terms with no orders</span>` : int(camps.length) + " campaigns"}</div></div>${chev}</a></section>
+${syncPanel(sync, range)}${dialog}`,
+    script: `${CHART_JS}
+drawChart(${json(data)},function(r){return [[r.sp,''],[r.sb,'b2'],[r.sd,'b3']]},function(r,last){return [money(r.c),(last?'Today so far':lbl(r.d,{weekday:'short',month:'short',day:'numeric'}))+', '+money(r.s)+' sales, '+(r.s?Math.round(r.c/r.s*100)+'% ACoS':'no sales')]},true,${json(f.today)});
+${dlgJs}
+document.getElementById('pull').onclick=function(){var b=this;b.disabled=true;b.textContent='Requested';fetch('/ads/refresh',{method:'POST'}).then(function(r){if(!r.ok)throw 0}).catch(function(){b.disabled=false;b.textContent='Failed, try again'})};
+${reloadJs(15 * 60 * 1000)}`,
   });
-  document.querySelectorAll('[data-filter],[data-noorders]').forEach(function(i){i.addEventListener('input',function(){apply(i.dataset.filter||i.dataset.noorders)})});
-  var pull=document.getElementById('pull'); if(pull)pull.addEventListener('click',function(){pull.disabled=true;pull.textContent='Requested';fetch('/ads/refresh',{method:'POST'})});
-  setTimeout(function(){location.reload()}, 15*60*1000);
-})();
-</script>
-</div></body></html>`;
+}
+
+const TABS = { terms: ["Search terms", "searchterms"], campaigns: ["Campaigns", "campaigns"], products: ["Products", "products"] };
+export function renderAdsDetails(url, salesSnapshot) {
+  const f = parseFilters(url);
+  const tab = TABS[url.searchParams.get("tab")] ? url.searchParams.get("tab") : "terms";
+  const noOrders = url.searchParams.get("noorders") === "1";
+  let items = [], note = "";
+  if (tab === "terms") {
+    const st = q.searchTerms(f, 0);
+    // Every term with spend counts toward "no orders", so list all of those plus the top of the rest.
+    items = st.rows.filter((r, i) => i < 500 || (!r.orders && r.cost > 0)).map((r) => ({ r, name: r.search_term, sub: [r.keyword || "auto or product target", r.match_type && !/^TARGETING/.test(r.match_type) ? r.match_type.toLowerCase() : "", r.campaigns > 1 ? r.campaigns + " campaigns" : r.campaign_name].filter(Boolean).join(" · ") }));
+    note = `${int(st.total)} search terms. ${int(st.wasted.terms)} spent ${money(st.wasted.cost)} with no orders.`;
+  } else if (tab === "campaigns") {
+    items = q.campaigns(f).map((r) => ({ r, name: String(r.campaign_name || r.campaign_id).replace(/^SO \| /, ""), sub: [TYPES[r.ad_product], r.country, (r.status || "").toLowerCase(), r.budgetUsd != null ? money(r.budgetUsd) + "/day" : ""].filter(Boolean).join(" · ") }));
+    note = `${int(items.length)} campaigns with impressions or spend.`;
+  } else {
+    items = q.products(f).map((r) => ({ r, name: productName(r.asin, salesSnapshot), sub: `${r.asin} · ${r.country || ""} · ${r.campaigns} campaign${r.campaigns === 1 ? "" : "s"}` }));
+    note = "Sponsored Products only, 7-day attribution.";
+  }
+  const rows = items.map(({ r, name, sub }) => {
+    const a = acosOf(r), cpc = ratio(r.cost, r.clicks), cvr = r.clicks ? (r.orders / r.clicks) * 100 : null;
+    const td = (l, v, sort, cls = "") => `<td data-l="${l}" data-v="${sort}" class="${cls}">${v}</td>`;
+    return `<tr${!r.orders && r.cost > 0 ? " data-no" : ""} data-tip="${esc(`${money(r.cost)} of ads brought ${r.orders ? `${money(r.sales)} of sales from ${r.orders} order${r.orders === 1 ? "" : "s"}. ACoS is ${acosText(r)}: spend divided by sales.` : "no orders in this period."}`)}"><td class="name"><button type="button">${esc(name)}</button><span class="sub">${esc(sub)}</span></td>` + td("Spend", money(r.cost), r.cost, "spend") + td("Sales", money(r.sales), r.sales)
+      + td("ACoS", acosText(r), a ?? (r.cost ? 1e9 : -1), "acos " + acosRowClass(r)) + td("Orders", int(r.orders), r.orders) + td("Clicks", int(r.clicks), r.clicks) + td("CPC", money(cpc), cpc || 0) + td("Conversion", pct(cvr), cvr || 0) + td("Impressions", int(r.impressions), r.impressions) + "</tr>";
+  }).join("");
+  const heads = ["Spend", "Sales", "ACoS", "Orders", "Clicks", "CPC", "Conversion", "Impressions"].map((h, i) => `<th scope="col"${i ? "" : ' aria-sort="descending"'}><button type="button" data-col="${i + 1}">${h}</button></th>`).join("");
+  return shell({
+    title: TABS[tab][0], current: "/ads", header: backBar(link(f, "/ads"), "Where the money went", rangeLabel(f)),
+    css: `.tools{display:grid;gap:8px;padding:4px 20px 16px}.tools .two{display:grid;grid-template-columns:minmax(0,1fr) 136px;gap:8px}.tools select{font-size:14px;padding:0 8px}.check{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-weight:500}.check input{width:22px;height:22px;accent-color:var(--accent)}
+.sec.list{padding:0}table,tbody{display:block}thead{display:none}
+tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-content:center;min-height:72px;padding:10px 20px;border-bottom:1px solid var(--border);cursor:pointer}tr[hidden]{display:none}
+td{display:none;padding:0}td.name{display:block;grid-row:1/3}td.name button{padding:0;border:0;background:none;text-align:left;font-weight:500;line-height:1.35;overflow-wrap:anywhere;cursor:pointer}td.name .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin-top:2px}
+td.spend,td.acos{display:block;text-align:right}td.spend{align-self:end;font-size:16px;font-weight:600}td.acos{font-size:13px;font-weight:500}
+#more{padding:16px 20px;text-align:center}#more:empty{display:none}#none{border:0}
+@media(min-width:900px){.tools{grid-template-columns:200px 330px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:0 0 16px}.tools .two{grid-template-columns:1fr}.tools .sort{display:none}
+.sec.list{overflow-x:auto}table{display:table;width:100%;border-collapse:collapse;font-size:13px}thead{display:table-header-group}tbody{display:table-row-group}tr{display:table-row}
+th{padding:4px 12px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}th:first-child{padding-left:20px;text-align:left;font-weight:500;color:var(--fg-2)}th button{min-height:36px;padding:0;border:0;background:none;font-size:13px;font-weight:500;color:var(--fg-2);cursor:pointer}th[aria-sort] button{color:var(--fg)}th[aria-sort="descending"] button::after{content:" ↓"}th[aria-sort="ascending"] button::after{content:" ↑"}
+td,td.name,td.spend,td.acos{display:table-cell;padding:10px 12px;text-align:right;font-size:13px;vertical-align:middle;white-space:nowrap}td.name{width:42%;padding-left:20px;text-align:left;white-space:normal}td.spend{font-weight:600}}`,
+    body: `<div class="tools">${productPicker(f, "/ads/details", { tab })}${seg("List", Object.entries(TABS).map(([k, [l]]) => `<a href="${esc(link(f, "/ads/details", { tab: k }))}"${k === tab ? ' aria-current="true"' : ""}>${l}</a>`).join(""))}
+<div class="two"><input class="fld" type="search" id="find" placeholder="Search" aria-label="Search this list"><select class="fld sort" id="sort" aria-label="Sort by"><option value="1">Most spend</option><option value="3">Worst ACoS</option><option value="2">Most sales</option><option value="4">Most orders</option></select></div>
+<label class="check">Only show items with no orders<input type="checkbox" id="only"${noOrders ? " checked" : ""}></label><a class="btn" href="${esc(exportLink(f, TABS[tab][1]))}">Download CSV</a></div>
+<section class="sec list"><table><thead><tr><th scope="col">${{ terms: "Search term", campaigns: "Campaign", products: "Product" }[tab]}</th>${heads}</tr></thead><tbody id="rows">${rows}</tbody></table><div class="empty" id="none" hidden>Nothing matches.</div><div id="more"></div></section>
+<footer>${note}</footer>
+<dialog id="info" aria-labelledby="info-n"><h2 id="info-n"></h2><div class="sub" id="info-s" style="margin:4px 0 16px;overflow-wrap:anywhere"></div><div class="cells" id="info-c"></div><button class="btn primary full" type="button" id="info-x" style="margin-top:16px">Done</button></dialog>`,
+    script: `${PICK_JS}(function(){
+  var WHY={Spend:'What you paid for these ads in this period.',Sales:'Sales Amazon credits to these ads.',ACoS:'Spend divided by sales. Your target is ${TARGET_ACOS}% or less.',Orders:'Orders that came from a click on these ads.',Clicks:'Times someone clicked.',CPC:'Cost per click: spend divided by clicks.',Conversion:'Orders divided by clicks.',Impressions:'Times the ad was shown.'};
+  var $=function(id){return document.getElementById(id)}, tb=$('rows'), LIMIT=50, all=false, info=$('info');
+  function apply(){
+    var f=$('find').value.trim().toLowerCase(), only=$('only').checked, match=0, shown=0;
+    Array.prototype.forEach.call(tb.rows,function(tr){var ok=(!f||tr.cells[0].textContent.toLowerCase().indexOf(f)>=0)&&(!only||tr.hasAttribute('data-no')); if(ok)match++; var vis=ok&&(all||shown<LIMIT); if(vis)shown++; tr.hidden=!vis});
+    $('none').hidden=match>0;
+    $('more').innerHTML=match>shown?'<button class="btn" type="button">Show all '+match.toLocaleString('en-US')+'</button>':'';
+    var b=$('more').firstChild; if(b)b.onclick=function(){all=true;apply()};
+  }
+  function sort(col,asc){
+    var rows=Array.prototype.slice.call(tb.rows); rows.sort(function(a,b){var d=(+a.cells[col].dataset.v)-(+b.cells[col].dataset.v)||(+a.cells[1].dataset.v)-(+b.cells[1].dataset.v); return asc?d:-d});
+    rows.forEach(function(r){tb.appendChild(r)});
+    document.querySelectorAll('th[aria-sort]').forEach(function(t){t.removeAttribute('aria-sort')}); document.querySelector('[data-col="'+col+'"]').parentNode.setAttribute('aria-sort',asc?'ascending':'descending'); apply();
+  }
+  document.querySelectorAll('[data-col]').forEach(function(b){b.onclick=function(){sort(+b.dataset.col,b.parentNode.getAttribute('aria-sort')==='descending')}});
+  $('sort').onchange=function(){sort(+this.value,false)}; $('find').oninput=apply; $('only').onchange=apply;
+  tb.addEventListener('click',function(e){var tr=e.target.closest('tr'); if(!tr)return; if(e.target.tagName!=='BUTTON'&&matchMedia('(min-width:900px)').matches)return;
+    $('info-n').textContent=tr.querySelector('button').textContent; $('info-s').textContent=tr.querySelector('.sub').textContent;
+    $('info-c').innerHTML=Array.prototype.slice.call(tr.cells,1).map(function(c){return '<div data-tip="'+WHY[c.dataset.l]+'" tabindex="0"><span class="sub">'+c.dataset.l+'</span><b>'+c.textContent+'</b></div>'}).join(''); info.showModal()});
+  $('info-x').onclick=function(){info.close()}; info.addEventListener('click',function(e){if(e.target===info)info.close()});
+  apply();
+})();${reloadJs(15 * 60 * 1000)}`,
+  });
 }
 
 const KIND_LABEL = { sp_campaigns: "SP campaigns", sp_products: "SP products", sp_search_terms: "SP search terms", sb_campaigns: "SB campaigns", sd_campaigns: "SD campaigns" };
-function footer(sync, range) {
-  const imports = Object.entries(sync.lastImport).map(([k, v]) => `${KIND_LABEL[k] || k} <b>${ago(v)}</b>`).join(" · ");
-  const errs = sync.recentErrors.map((e) => `${KIND_LABEL[e.kind] || e.kind} ${e.start_date}..${e.end_date}: ${esc(e.error)} (${ago(e.updated_at)})`).join("<br>");
-  return `<section class="card sync" aria-label="Data sync">
-  <div class="card-head" style="margin-bottom:4px"><div><h2>Report sync</h2></div><button class="btn" id="pull" type="button">Pull latest now</button></div>
-  <div>Stored history: <b>${range?.min ? `${range.min} → ${range.max}` : "none yet"}</b>. Amazon keeps 95 days of Sponsored Products reports and 60 days of Brands/Display; this database keeps everything from the first pull on.</div>
-  <div>Last 3 days re-pulled every ${Number(process.env.ADS_RECENT_HOURS || 2)} hours; days 3–14 re-pulled daily while Amazon finalizes attributed sales. Pending reports: <b>${sync.pending}</b>. Last sync check ${ago(sync.lastTick)}.</div>
-  ${imports ? `<div>Last imported: ${imports}</div>` : ""}
-  ${errs ? `<div class="danger-t">Recent report failures (retried automatically):<br>${errs}</div>` : ""}
-</section>
-<footer><span>Source: Amazon Ads API v3 reports · Sponsored Products 7-day attribution, Brands and Display 14-day</span><span>Non-USD marketplaces converted at the latest ECB rate</span></footer>`;
+function syncPanel(sync, range) {
+  const errs = sync.recentErrors.map((e) => `${esc(KIND_LABEL[e.kind] || e.kind)} ${e.start_date} to ${e.end_date}: ${esc(e.error)} (${ago(e.updated_at)})`).join("<br>");
+  return `<section class="sec wide"><details><summary>Report sync<span class="more"><span class="c">Show</span><span class="o">Hide</span></span></summary>
+<div class="kv"><span>Stored history</span><b>${range?.min ? `${fmtDate(range.min)} to ${fmtDate(range.max)}` : "None yet"}</b></div><div class="kv"><span>Reports on the way</span><b>${sync.pending}</b></div><div class="kv"><span>Last check</span><b>${ago(sync.lastTick)}</b></div>
+${Object.entries(sync.lastImport).map(([k, v]) => `<div class="kv"><span>${esc(KIND_LABEL[k] || k)}</span><b>${ago(v)}</b></div>`).join("")}
+<p class="sub" style="margin:8px 0 16px">The last 3 days are pulled again every ${Number(process.env.ADS_RECENT_HOURS || 2)} hours, and days 3 to 14 daily while Amazon finalizes sales. Sponsored Products use 7-day attribution, Brands and Display 14-day. Other currencies convert at the latest ECB rate.</p>
+${errs ? `<p class="sub danger-t" style="margin-bottom:16px;overflow-wrap:anywhere">Recent failures, retried automatically:<br>${errs}</p>` : ""}</details><button class="btn full" id="pull" type="button">Pull latest reports</button></section>`;
 }
 
 // ---------- CSV export ----------
