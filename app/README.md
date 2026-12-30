@@ -1,6 +1,6 @@
-# My Store daily sales dashboard
+# How the app works
 
-Live at https://dashboard.example.com (user `admin`, password in `.admin-password.local`).
+Setup is in the [main README](../README.md). This file explains the parts.
 
 Node 22, server-rendered HTML, no build step. Only Chat uses npm packages. `server.js` refreshes a snapshot from the Selling Partner API every 15 minutes
 (Sales v1 daily + hourly, Orders v0 last 7 days, FBA Inventory v1, AWD stock and open shipments, per-SKU velocity) into `/data/snapshot.json`
@@ -10,13 +10,11 @@ and renders the page server-side from it. `/health` is unauthenticated, `/api/sn
 Pages: `/` Today, `/orders`, `/ads`, `/ads/details`, `/profit`, `/stock`, `/reviews` (opened from Today), `/chat`.
 Shared layout, tokens, chart and press-and-hold tooltips are in `ui.js`; each page has its own render file.
 
-Deploy: `./deploy.sh` (needs rsync), or copy the changed files with scp and run `docker compose up -d --build` in
-`/opt/amazon-dashboard`. Design tokens: `../DESIGN.md`.
+Your store name and products come from `shop.js`, loaded by `settings.js`. Design tokens: `../DESIGN.md`.
 
 Never run a second copy with real credentials: both would send review requests.
 
-Gotcha: the bcrypt hash in `.env` must escape `$` as `$$`, or Compose interpolates `$chq…` as a variable
-and the auth middleware gets a truncated hash.
+Gotcha: write every `$` of the password hash in `.env` as `$$`, or Compose treats part of it as a variable.
 
 ## Sign-in
 
@@ -50,14 +48,10 @@ tools in that file, which read this app's data or call `propose()`. A proposal b
 live account only when the card is confirmed in the browser: it re-reads the live values, skips anything that changed since,
 writes, reads back, and stores old and new values in `ad_actions` for Undo and as a log.
 
-Sign-in, for the owner's own use only (other users would need an API key):
-
-1. On a computer with Claude Code, run `claude setup-token` and approve it in the browser. The token lasts one year.
-2. On the server, open `/opt/amazon-dashboard/.env` and add a line `CLAUDE_CODE_OAUTH_TOKEN=` followed by the token.
-3. In that folder run `docker compose up -d`.
+Sign-in: `CLAUDE_CODE_OAUTH_TOKEN` (your own Claude subscription, for your own use only) or `ANTHROPIC_API_KEY`. Setup is in the
+main README.
 
 Env: `CHAT_MODEL` (claude-opus-5-6), `CHAT_MAX_BUDGET` (50 dollars a day), `CHAT_MAX_BID` (3 dollars), `CHAT_MAX_ITEMS` (100).
-`deploy.sh` copies the local `.env` over the server's, so keep the token in both or deploy with scp.
 
 ## Review requests
 

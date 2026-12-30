@@ -1,5 +1,7 @@
 // Shared page shell, styles and helpers. Mobile first: the base rules are the phone layout, min-width rules widen it.
 // Tokens follow ../DESIGN.md. Dark is the only theme.
+import { SHOP } from "./settings.js";
+export const BRAND = SHOP.brand;
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const money = (x) => (x == null ? "—" : Math.abs(x) >= 1000 ? "$" + Math.round(x).toLocaleString("en-US") : "$" + Number(x).toFixed(2));
 export const int = (x) => Math.round(x || 0).toLocaleString("en-US");
@@ -15,7 +17,7 @@ export const ago = (iso) => {
 export const json = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
 
 // Amazon titles are too long for a phone row. Unknown SKUs fall back to the start of the title.
-const SHORT = [[/^LAMP3/, "Desk lamp, 3-slot"], [/^LAMP2/, "Desk lamp, 2-slot"], [/^LAMP1/, "Desk lamp, 1-slot"], [/^CABLE\d*-B/, "Cable organizer, black"], [/^CABLE\d*-O/, "Cable organizer, orange"], [/^ARM/, "Monitor arm"]];
+const SHORT = SHOP.shortNames;
 export const shortName = (p) => SHORT.find(([re]) => re.test(p.sku || ""))?.[1] || String(p.name || p.sku || p.asin).slice(0, 48);
 
 // Press and hold (or Enter on a keyboard) shows this text. A normal tap keeps doing what it did before.

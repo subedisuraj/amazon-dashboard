@@ -11,14 +11,14 @@ services:
       - dashboard-data:/data
     labels:
       - "traefik.enable=true"
-      # /health stays open for the uptime monitor.
-      - "traefik.http.routers.amzdash-health.rule=Host(`dashboard.example.com`) && Path(`/health`)"
+      # /health stays open for an uptime monitor.
+      - "traefik.http.routers.amzdash-health.rule=Host(`${DASH_HOST:?set DASH_HOST in .env}`) && Path(`/health`)"
       - "traefik.http.routers.amzdash-health.entrypoints=websecure"
       - "traefik.http.routers.amzdash-health.tls.certresolver=letsencrypt"
       - "traefik.http.routers.amzdash-health.priority=100"
       - "traefik.http.routers.amzdash-health.service=amazondb"
       # The app asks for its own sign-in on everything else (auth.js); Traefik's popup is forgotten by iPhone home screen apps.
-      - "traefik.http.routers.amzdash.rule=Host(`dashboard.example.com`)"
+      - "traefik.http.routers.amzdash.rule=Host(`${DASH_HOST:?set DASH_HOST in .env}`)"
       - "traefik.http.routers.amzdash.entrypoints=websecure"
       - "traefik.http.routers.amzdash.tls.certresolver=letsencrypt"
       - "traefik.http.services.amazondb.loadbalancer.server.port=8500"

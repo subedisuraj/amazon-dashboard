@@ -1,5 +1,5 @@
 // Server-side HTML for the Today page and the Sales and orders page. The chart is drawn client-side from the embedded snapshot.
-import { esc, money, int, nf, tip, sum, fmtDate, json, chip, chev, seg, shell, topBar, backBar, shortName, chartHtml, CHART_JS, reloadJs } from "./ui.js";
+import { BRAND, esc, money, int, nf, tip, sum, fmtDate, json, chip, chev, seg, shell, topBar, backBar, shortName, chartHtml, CHART_JS, reloadJs } from "./ui.js";
 import { stockStatus, coverText, REORDER_AT } from "./stock.js";
 
 function delta(cur, prev, vs) {
@@ -15,7 +15,7 @@ const loading = (title, lastError) => shell({
 
 // adAlerts: rows worth a look on the ads side, from adsrender.js.
 export function render(s, lastError, adAlerts = [], reviews = null) {
-  if (!s) return loading("My Store Today", lastError);
+  if (!s) return loading(`${BRAND} Today`, lastError);
   const daily = s.daily, today = daily[daily.length - 1];
   const fetched = new Date(s.fetchedAt), ageMin = Math.round((Date.now() - fetched) / 60000);
   const nowLbl = fetched.toLocaleTimeString("en-US", { timeZone: s.tz, hour: "numeric", minute: "2-digit" });
@@ -34,7 +34,7 @@ export function render(s, lastError, adAlerts = [], reviews = null) {
   const series = Object.fromEntries([["all", daily], ...(s.series || []).map((g) => [g.id, g.daily])].map(([k, v]) => [k, v.map((d) => ({ d: d.date, s: d.sales, o: d.orders, u: d.units }))]));
 
   return shell({
-    title: "My Store Today", current: "/", grid: true,
+    title: `${BRAND} Today`, current: "/", grid: true,
     css: `.snap{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.snap .v{font-size:32px;line-height:1.15;font-weight:600;letter-spacing:-.03em}.links{padding-top:4px;padding-bottom:4px}.links .row:first-child{border-top:0}.links .row:last-child{margin-bottom:0}.byday .sec-h{align-items:center}.byday select{max-width:62%;font-size:14px}
 .mix{padding:12px 0;border-top:1px solid var(--border)}.mix b{font-weight:500}.mix b+b{font-weight:600}.mix:last-child{padding-bottom:0}.mixb{display:flex;align-items:center;gap:12px;margin-top:6px}.mixb .track{flex:1;height:6px}.mixb .sub{width:112px;text-align:right}
 @media(min-width:900px){.byday>.seg{max-width:420px}}`,

@@ -1,7 +1,7 @@
 // Reorder rule and the stock page.
 // Reorder now: stock lasts fewer than 70 days. That number covers everything, so nothing is added to it.
 // Reorder soon: that point is less than two weeks away.
-import { esc, chip, nf, tip, shell, topBar, shortName, reloadJs, fmtDate } from "./ui.js";
+import { BRAND, esc, chip, nf, tip, shell, topBar, shortName, reloadJs, fmtDate } from "./ui.js";
 
 const days = (v, d) => (v != null && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : d);
 const SOON_DAYS = 14;
@@ -71,7 +71,7 @@ ${(s.shipments || []).filter((z) => z.sku === p.sku).map((z) => shipmentBox(z, x
 ${kv("Ready to sell at FBA", nf(p.fulfillable), "Units a customer can buy right now.")}${kv("In AWD storage", x.bulk ? nf(x.bulk) : "None", "Units in Amazon bulk storage. They must move to FBA before they can sell.")}${kv("Reserved", nf(p.reserved), "Units held for customer orders or moving between Amazon warehouses. Not counted in on hand.")}${kv("Units a day, last 7", x.r7.toFixed(1), `${nf(p.units7)} units sold in the last 7 days, divided by 7.`)}${kv("Units a day, last 30", x.r30.toFixed(1), `${nf(p.units30)} units sold in the last 30 days, divided by 30.`)}${kv("ASIN", esc(p.asin), "Amazon's product code.")}</details></section>`;
   }).join("");
   return shell({
-    title: "My Store stock", current: "/stock", grid: true,
+    title: `${BRAND} stock`, current: "/stock", grid: true,
     css: `.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}.split .n{font-size:28px;line-height:1.25;font-weight:600;letter-spacing:-.03em}.split .n.none{color:var(--fg-2)}
 .stage{display:inline-flex;align-items:center;gap:6px}.stage i{width:8px;height:8px;border-radius:2px;background:var(--border-strong)}.stage i.hand,.parts .hand{background:var(--good)}.stage i.created,.parts .created{background:#8A6FE8}.stage i.checked,.parts .checked{background:var(--accent)}.created-t,.kv .created-t span{color:#AC98F5}.checked-t,.kv .checked-t span{color:#6DA7EC}
 .parts{position:relative;display:flex;height:8px;margin-bottom:12px;border-radius:4px;background:var(--muted)}.parts i{height:100%}.parts i:first-child{border-radius:4px 0 0 4px}.parts i+i:not([style="width:0.0%"]){border-left:2px solid var(--surface)}.parts s{position:absolute;top:-4px;width:2px;height:16px;background:var(--fg)}

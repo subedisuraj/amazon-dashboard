@@ -1,4 +1,6 @@
 .env
+deploy.env
+tools
 .admin-password.local
 data
 node_modules

@@ -1,11 +1,8 @@
-// Which product a campaign or ASIN belongs to. Both cable organizer colours share one family because many campaigns advertise both.
+// Which product a campaign or ASIN belongs to. Colours and sizes share one entry, because many campaigns advertise several.
 import { db } from "./adsdb.js";
+import { SHOP } from "./settings.js";
 
-export const FAMILIES = [
-  { id: "desk-lamp", label: "Desk lamp", name: /desk lamp/i, asins: ["B000000000", "B000000000", "B000000000", "B000000000"] },
-  { id: "cable-organizer", label: "Cable organizer", name: /cable organizer/i, asins: ["B000000000", "B000000000", "B000000000"] },
-  { id: "monitor-arm", label: "Monitor arm", name: /monitor-arm/i, asins: ["B000000000"] },
-];
+export const FAMILIES = SHOP.products; // from shop.js
 export const OTHER = "other";
 export const familyLabel = (id) => FAMILIES.find((f) => f.id === id)?.label || (id === OTHER ? "Other" : "All products");
 export const familyOfAsin = (asin) => FAMILIES.find((f) => f.asins.includes(asin))?.id || OTHER;

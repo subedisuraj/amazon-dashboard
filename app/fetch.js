@@ -1,15 +1,12 @@
 // Pulls everything the dashboard needs from SP-API into one snapshot object.
 import { get, sleep } from "./spapi.js";
+import { SHOP } from "./settings.js";
 
 const MKT = process.env.SP_API_MARKETPLACE_ID || "ATVPDKIKX0DER";
 const TZ = process.env.DASHBOARD_TZ || "America/Los_Angeles";
 const DAYS = 90;
 // SKUs that are one product for the chart's product picker. Unmatched live SKUs get their own entry.
-const PRODUCT_GROUPS = [
-  { id: "desk-lamp", label: "Desk lamp", match: /^LAMP/ },
-  { id: "monitor-arm", label: "Monitor arm", match: /^ARM/ },
-  { id: "cable-organizer", label: "Cable organizer", match: /^CABLE/ },
-];
+const PRODUCT_GROUPS = SHOP.products.map((p) => ({ id: p.id, label: p.chartLabel || p.label, match: p.sku }));
 
 // Date math in the marketplace time zone. Amazon wants an explicit offset in the interval.
 function tzOffset(date) {

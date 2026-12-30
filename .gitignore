@@ -4,6 +4,14 @@ env
 app/.env
 app/.admin-password.local
 
+# your own store settings and server (templates: *.example.*)
+config.mjs
+app/shop.js
+app/deploy.env
+app/tools/
+drafts/
+mockup-daily-sales.html
+
 # data and caches
 data/
 app/data/

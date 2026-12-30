@@ -1,5 +1,5 @@
 // The Chat page. Messages come as JSON and are written with textContent, so nothing in a campaign name can run as HTML.
-import { shell, topBar, json, chev } from "./ui.js";
+import { BRAND, shell, topBar, json, chev } from "./ui.js";
 import { state, MAX_MESSAGE } from "./chat.js";
 
 const IDEAS = ["Pause campaigns with no orders", "Which campaigns are over target?", "How much did I make in the last 30 days?", "When do I need to reorder?"];
@@ -7,7 +7,7 @@ const IDEAS = ["Pause campaigns with no orders", "Which campaigns are over targe
 export function renderChat() {
   const s = state();
   return shell({
-    title: "My Store chat", current: "/chat",
+    title: `${BRAND} chat`, current: "/chat",
     header: topBar("Chat", "Ask a question or request a change", `<form method="post" action="/chat/new" id="new"${s.messages.length ? "" : " hidden"}><button class="btn">New chat</button></form>`),
     css: `.page{display:flex;flex-direction:column;min-height:calc(100dvh - 64px - env(safe-area-inset-bottom))}main{flex:1;display:flex;flex-direction:column}
 #log{flex:1;display:flex;flex-direction:column;gap:20px;padding:12px 20px 24px}.hi{margin-top:auto}.hi h2{font-size:20px;letter-spacing:-.02em}.hi p{margin:4px 0 16px;color:var(--fg-2)}

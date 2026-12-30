@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db } from "./adsdb.js";
-import { CSS, esc } from "./ui.js";
+import { CSS, esc, BRAND } from "./ui.js";
 
 db.exec("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, login_hash TEXT, created_at INTEGER, expires_at INTEGER)");
 
@@ -81,8 +81,8 @@ export function signOut(req, res) {
 
 export function loginPage(res, next = "/", error = "", status = 200) {
   res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
-  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141413"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><title>Sign in to My Store</title><style>${CSS}
-body{padding:0}.login{max-width:360px;margin:0 auto;padding:18vh 20px 40px}.login h1{font-size:28px;margin:0 0 24px}.login label{display:block;margin:0 0 16px;font-size:14px;color:var(--fg-2)}.login input{display:block;width:100%;height:48px;margin-top:6px;padding:0 12px;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px}.login .btn{margin-top:8px}.login .err{margin:0 0 16px;color:var(--danger)}</style></head><body><main class="login"><h1>My Store</h1>
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141413"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><title>Sign in to ${esc(BRAND)}</title><style>${CSS}
+body{padding:0}.login{max-width:360px;margin:0 auto;padding:18vh 20px 40px}.login h1{font-size:28px;margin:0 0 24px}.login label{display:block;margin:0 0 16px;font-size:14px;color:var(--fg-2)}.login input{display:block;width:100%;height:48px;margin-top:6px;padding:0 12px;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px}.login .btn{margin-top:8px}.login .err{margin:0 0 16px;color:var(--danger)}</style></head><body><main class="login"><h1>${esc(BRAND)}</h1>
 ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}<form method="post" action="/login"><input type="hidden" name="next" value="${esc(next)}" style="display:none">
 <label>Username<input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>

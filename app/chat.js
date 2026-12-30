@@ -9,6 +9,7 @@ import { profit, RANGES, addDays, localToday } from "./economics.js";
 import { stockItems, coverText, REORDER_AT } from "./stock.js";
 import { reviewStats } from "./reviews.js";
 import { shortName } from "./ui.js";
+import { SHOP } from "./settings.js";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || "./data");
 const MODEL = process.env.CHAT_MODEL || "claude-opus-5-6";
@@ -38,7 +39,7 @@ function childEnv() {
   return env;
 }
 
-const SYSTEM = `You are the assistant inside a private Amazon seller dashboard for the brand My Store. The only user is the owner, usually on a phone. Products: Desk lamp, Cable organizer in black and orange, Monitor arm. The store sells in the US and all money is US dollars.
+const SYSTEM = `You are the assistant inside a private Amazon seller dashboard for the brand ${SHOP.brand}. The only user is the owner, usually on a phone. Products: ${SHOP.about || SHOP.products.map((p) => p.label).join(", ") || "see the tools"}. The store sells in the US and all money is US dollars.
 
 Answering
 - Look the numbers up with the tools. Never state a number a tool did not give you, and say so when the data cannot answer.

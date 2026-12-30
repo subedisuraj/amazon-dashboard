@@ -1,5 +1,5 @@
 // Server-side HTML for the review requests page. Layout and tokens come from ui.js.
-import { esc, fmtDate, ago, chip, tip, shell, backBar, reloadJs } from "./ui.js";
+import { BRAND, esc, fmtDate, ago, chip, tip, shell, backBar, reloadJs } from "./ui.js";
 import { reviewStats } from "./reviews.js";
 
 const TZ = process.env.DASHBOARD_TZ || "America/Los_Angeles";
@@ -26,7 +26,7 @@ export function renderReviews() {
   const count = (v, label, why, sub) => `<div${tip(why)}><b>${v}</b><span class="sub">${label}${sub ? "<br>" + sub : ""}</span></div>`;
 
   return shell({
-    title: "My Store review requests", current: "/", grid: true,
+    title: `${BRAND} review requests`, current: "/", grid: true,
     header: backBar("/", "Review requests", `${total} orders tracked`)
       + (s.lastError ? `<div class="err">Last check failed ${ago(s.lastError.at)}: ${esc(s.lastError.message)}. It retries on the next hourly run.</div>` : "")
       + (!s.enabled ? `<div class="err warn">Sending is paused. Eligible orders are held and go out when you resume, as long as Amazon's 30-day window is still open.</div>` : ""),

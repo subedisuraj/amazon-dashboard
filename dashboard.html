@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My Store dashboard</title>
+<title>Amazon dashboard</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#FAFAF9;--surface:#FFFFFF;--surface-muted:#F4F4F2;--border:#E6E5E1;--border-strong:#CFCEC8;--fg:#18181B;--fg-2:#6B6B70;--fg-3:#9A9AA0;--accent:#2A78D6;--accent-soft:#E4EFFB;--good:#0CA30C;--good-bg:#E6F6E6;--warning:#B97800;--warning-bg:#FBF1DA;--danger:#D03B3B;--danger-bg:#FBE5E5;--font:Inter,system-ui,-apple-system,sans-serif}
@@ -283,7 +283,7 @@ footer{font-size:12px;color:var(--fg-3);display:grid;gap:4px;border-top:1px soli
   // ---------- header ----------
   var gen = new Date(D.generatedAt);
   var header = document.createElement('header');
-  header.innerHTML = '<div><div class="eyebrow">My Store · US, CA, MX · USD</div><h1>Sales, profit & inventory</h1></div>' +
+  header.innerHTML = '<div><div class="eyebrow">US, CA, MX · USD</div><h1>Sales, profit & inventory</h1></div>' +
     '<div class="meta">Updated ' + esc(gen.toLocaleString()) + ' · days in ' + esc(D.timeZone) + '</div>';
   app.appendChild(header);
 

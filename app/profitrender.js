@@ -1,5 +1,5 @@
 // Server-side HTML for the profit page. All the maths is in economics.js.
-import { esc, signed, nf, tip, seg, shell, topBar, shortName, fmtDate, ago, reloadJs } from "./ui.js";
+import { BRAND, esc, signed, nf, tip, seg, shell, topBar, shortName, fmtDate, ago, reloadJs } from "./ui.js";
 import { profit, econStatus, RANGES } from "./economics.js";
 
 const LINES = [
@@ -36,7 +36,7 @@ export function renderProfit(url, snapshot) {
   const range = RANGES[url.searchParams.get("range")] ? url.searchParams.get("range") : "30", p = profit(range), st = econStatus();
   const tabs = `<div class="range">${seg("Date range", Object.keys(RANGES).map((r) => `<a href="/profit?range=${r}"${r === range ? ' aria-current="true"' : ""}>${/\d$/.test(r) ? r + "d" : r}</a>`).join(""))}</div>`;
   const err = st.lastError ? `<div class="err">Last profit update failed ${ago(st.lastError.at)}: ${esc(st.lastError.message)}. It tries again every hour.</div>` : "";
-  if (!p) return shell({ title: "My Store profit", current: "/profit", header: topBar("Profit", "Waiting for Amazon") + err, body: `<div class="sec empty"><b>Waiting for Amazon's first profit report</b>It covers a full year and usually takes a few minutes. This page reloads itself.</div>`, script: "setTimeout(function(){location.reload()},30000)" });
+  if (!p) return shell({ title: `${BRAND} profit`, current: "/profit", header: topBar("Profit", "Waiting for Amazon") + err, body: `<div class="sec empty"><b>Waiting for Amazon's first profit report</b>It covers a full year and usually takes a few minutes. This page reloads itself.</div>`, script: "setTimeout(function(){location.reload()},30000)" });
 
   const t = p.totals, prev = p.previous, diff = prev ? t.net - prev.net : 0, kept = t.revenue ? (t.net / t.revenue) * 100 : 0;
   const share = (v) => { const r = t.revenue ? Math.round((v / t.revenue) * 100) : 0; return `${r}%`; };
@@ -57,7 +57,7 @@ export function renderProfit(url, snapshot) {
   }).join("");
 
   return shell({
-    title: "My Store profit", current: "/profit", grid: true,
+    title: `${BRAND} profit`, current: "/profit", grid: true,
     header: topBar("Profit", span(p.from, p.to)) + tabs + err + (p.complete ? "" : `<div class="err warn">Amazon's report does not cover all of this range yet.</div>`),
     css: `.range{padding:0 20px 20px}.pchart[hidden]{display:none}.pswitch{margin-bottom:12px}
 .pbars{position:relative;display:flex;height:198px}.pbars u{position:absolute;left:0;right:0;height:1px;background:var(--border-strong)}.pbars button{position:relative;flex:1 1 0;min-width:0;height:100%;padding:0;border:0;background:none;cursor:pointer}.pbars b,.pbars span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}.pbars b{font-size:13px;line-height:16px;font-weight:600}.pbars.dense b{font-size:12px}.pbars span{bottom:0;font-size:12px;color:var(--fg-2)}.pbars i{position:absolute;left:16%;right:16%;border-radius:3px;background:var(--accent)}.pbars i.neg{background:var(--danger)}.pbars.picked button:not([aria-pressed="true"]) i{opacity:.45}.pbars.picked button:not([aria-pressed="true"]) b{color:var(--fg-2)}

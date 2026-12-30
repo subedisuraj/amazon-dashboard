@@ -373,7 +373,7 @@ async function notify(fc, todayStr, { force = false } = {}) {
     try {
       const res = await fetch(env.REORDER_WEBHOOK_URL, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-webhook-secret': env.REORDER_WEBHOOK_SECRET || '' },
+        headers: { 'content-type': 'application/json', [env.REORDER_WEBHOOK_HEADER || 'x-webhook-secret']: env.REORDER_WEBHOOK_SECRET || '' },
         body: JSON.stringify(reorderEmail(emailItems, fc, todayStr)),
       });
       // n8n answers 200 even when a node fails, so require the explicit {"ok":true} from the success branch.

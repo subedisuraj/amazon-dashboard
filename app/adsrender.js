@@ -2,7 +2,7 @@
 // Reads the ads SQLite store; layout and tokens come from ui.js.
 import * as q from "./adsdb.js";
 import { FAMILIES, OTHER, familyLabel, campaignFamilies, campaignIdsOf } from "./families.js";
-import { esc, money, int, pct, tip, fmtDate, ago, json, chev, seg, shell, topBar, backBar, shortName, chartHtml, CHART_JS, reloadJs } from "./ui.js";
+import { BRAND, esc, money, int, pct, tip, fmtDate, ago, json, chev, seg, shell, topBar, backBar, shortName, chartHtml, CHART_JS, reloadJs } from "./ui.js";
 
 const TZ = process.env.DASHBOARD_TZ || "America/Los_Angeles";
 const TARGET_ACOS = Number(process.env.ADS_TARGET_ACOS || 30);
@@ -111,7 +111,7 @@ export function renderAds(url, salesSnapshot) {
   const css = ".range{display:grid;gap:12px;padding:0 20px 20px}@media(min-width:900px){.range{display:flex;align-items:center;justify-content:space-between;padding:0 0 16px}.range .meta{margin-left:auto}.range .seg{width:380px}}.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:13px;color:var(--fg-2)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--accent)}.legend .b2{background:var(--accent-2)}.legend .b3{background:var(--fg-2)}";
   const dlgJs = PICK_JS + "(function(){var d=document.getElementById('filter');document.getElementById('open-filter').onclick=function(){d.showModal()};d.addEventListener('click',function(e){if(e.target===d||e.target.hasAttribute('data-close'))d.close()})})();";
 
-  if (!range.n) return shell({ title: "My Store ad spend", current: "/ads", header, css, script: dlgJs + "setTimeout(function(){location.reload()},60000)",
+  if (!range.n) return shell({ title: `${BRAND} ad spend`, current: "/ads", header, css, script: dlgJs + "setTimeout(function(){location.reload()},60000)",
     body: `<div class="sec empty"><b>Waiting for Amazon's first ad reports</b>Amazon usually takes 10 to 60 minutes to build the first batch, sometimes a few hours. ${sync.pending} requested so far. This page reloads itself.</div>${syncPanel(sync)}${dialog}` });
 
   const prev = { ...f, from: addDays(f.from, -n), to: addDays(f.from, -1) };
@@ -138,7 +138,7 @@ export function renderAds(url, salesSnapshot) {
   const data = daily.map((d) => ({ d: d.date, c: +d.cost.toFixed(2), s: +d.sales.toFixed(2), sp: +d.SP.toFixed(2), sb: +d.SB.toFixed(2), sd: +d.SD.toFixed(2), k: d.clicks, o: d.orders }));
 
   return shell({
-    title: "My Store ad spend", current: "/ads", header, css, grid: true,
+    title: `${BRAND} ad spend`, current: "/ads", header, css, grid: true,
     body: `<section class="sec wide"><div class="pair" style="align-items:flex-end"><div${tip(`Ad spend ${money(t.cost)} divided by ad sales ${money(t.sales)}. Lower is better. Your target is ${TARGET_ACOS}%.`)}><div class="sub">ACoS</div><div class="big">${pct(t.acos)}</div></div><div class="sub" style="text-align:right;padding-bottom:4px"${tip("How far ACoS moved from the period before, in percentage points. Green means it went down, red means it went up.")}>Target ${TARGET_ACOS}%<br>${acosMove(t.acos, pt.acos, n)}</div></div>
 <div class="track" style="margin:12px 0 20px" aria-hidden="true"><i class="${kind}" style="width:${Math.min(100, ((t.acos || 0) / scale) * 100).toFixed(0)}%"></i><s style="left:50%"></s></div>
 <div class="cells six">${cell("Spend, " + money(t.cost / n) + " a day", money(t.cost), delta(t.cost, pt.cost, { neutral: true }), "What you paid for ads in this period, across every ad type you have selected.")}${cell("Ad sales, " + int(t.orders) + " orders", money(t.sales), delta(t.sales, pt.sales), "Sales Amazon credits to a click on one of your ads.")}${cell("TACoS, US", tacos ? pct(tacos.v) : "—", tacos ? "of " + money(tacos.total) + " total sales" : "Needs sales for the whole range", "Ad spend divided by all your sales, with or without ads. It shows how much of total sales goes to ads.")}${cell("Conversion", pct(t.cvr), delta(t.cvr, pt.cvr, { points: true }), `Orders divided by clicks: ${int(t.orders)} orders from ${int(t.clicks)} clicks.`)}${cell("Clicks", int(t.clicks), money(t.cpc) + " per click", "Times someone clicked an ad. The line below is spend divided by clicks.")}${cell("Impressions", int(t.impressions), pct(t.ctr, 2) + " clicked", "Times an ad was shown. The line below is the share of those that were clicked.")}</div></section>
