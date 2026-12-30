@@ -129,3 +129,7 @@ Never publish `.env`, `env`, `shop.js`, `config.mjs`, `deploy.env` or the `data`
 `git status --ignored` to see what git is leaving out.
 
 How each part works: [app/README.md](app/README.md). Design rules: [DESIGN.md](DESIGN.md).
+
+## License
+
+[MIT](LICENSE). Not affiliated with Amazon.
