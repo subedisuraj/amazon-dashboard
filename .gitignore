@@ -22,6 +22,7 @@ app/data/
 !app/package-lock.json
 
 # local tooling
+CLAUDE.local.md
 .DS_Store
 .playwright-mcp/
 .claude/
